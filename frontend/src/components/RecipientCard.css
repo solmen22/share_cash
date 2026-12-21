@@ -19,11 +19,22 @@ button.recipient-card {
   width: 40px;
   height: 40px;
   border-radius: 50%;
+  object-fit: cover;
 }
 
 .recipient-card-name {
   flex: 1;
-  font-weight: 700;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* 送金先一覧と同じく「さん」を小さく灰色で表示する */
+.recipient-card-name small {
+  margin-left: 6px;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text);
+  white-space: nowrap;
 }
 
 .recipient-card-chevron {

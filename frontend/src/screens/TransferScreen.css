@@ -9,7 +9,7 @@
   flex: 1;
   flex-direction: column;
   gap: 20px;
-  padding: 8px 20px 32px;
+  padding: 16px 20px 32px;
 }
 
 .transfer-balance {

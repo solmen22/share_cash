@@ -12,7 +12,10 @@ export function RecipientCard({ recipient, onClick }: Props) {
   const content = (
     <>
       <img className="recipient-card-icon" src={recipient.iconUrl} alt="" />
-      <span className="recipient-card-name">{recipient.name}さん</span>
+      <span className="recipient-card-name">
+        {recipient.name}
+        <small>さん</small>
+      </span>
       {onClick && <img className="recipient-card-chevron" src={chevronRight} alt="" />}
     </>
   )
