@@ -1,0 +1,22 @@
+.send {
+  padding: 24px 20px 40px;
+}
+
+.send-back-button {
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.send-title {
+  margin: 16px 0 8px;
+  color: var(--text-h);
+  font-size: 2rem;
+}
+
+.send-description {
+  margin: 0;
+}
