@@ -6,6 +6,7 @@
   --border: #d5d8de;
   --accent: #1f7a8c;
   --accent-bg: rgba(31, 122, 140, 0.1);
+  --error: #c62828;
 
   font: 16px/1.5 system-ui, 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', sans-serif;
   color: var(--text);
@@ -31,4 +32,32 @@ body {
 
 button {
   font: inherit;
+}
+
+.primary-button,
+.secondary-button {
+  width: 100%;
+  padding: 14px;
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.primary-button {
+  border: 0;
+  background: var(--accent);
+  color: #fff;
+}
+
+.primary-button:disabled {
+  background: var(--border);
+  color: var(--text);
+  cursor: not-allowed;
+}
+
+.secondary-button {
+  border: 2px solid var(--accent);
+  background: var(--bg);
+  color: var(--accent);
 }

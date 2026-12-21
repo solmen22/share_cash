@@ -1,0 +1,31 @@
+.screen-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 56px;
+}
+
+.screen-header-back {
+  position: absolute;
+  left: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.screen-header-back img {
+  width: 12px;
+  transform: scaleX(-1);
+}
+
+.screen-header-title {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--text-h);
+}
