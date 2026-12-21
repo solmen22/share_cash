@@ -1,0 +1,42 @@
+.recipient-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text-h);
+  text-align: left;
+}
+
+button.recipient-card {
+  cursor: pointer;
+}
+
+.recipient-card-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.recipient-card-name {
+  flex: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* 送金先一覧と同じく「さん」を小さく灰色で表示する */
+.recipient-card-name small {
+  margin-left: 6px;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.recipient-card-chevron {
+  width: 8px;
+}

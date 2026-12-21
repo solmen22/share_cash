@@ -1,0 +1,103 @@
+.transfer {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+.transfer-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px 20px 32px;
+}
+
+.transfer-balance {
+  margin: 0;
+  text-align: right;
+  font-size: 0.9rem;
+}
+
+.transfer-balance span {
+  margin-left: 8px;
+  color: var(--text-h);
+  font-weight: 700;
+}
+
+.transfer-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.transfer-field label {
+  font-size: 0.9rem;
+}
+
+.transfer-amount {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 10px 16px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+}
+
+.transfer-amount:focus-within {
+  border-color: var(--accent);
+}
+
+.transfer-amount.is-error {
+  border-color: var(--error);
+}
+
+.transfer-amount input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  font-size: 2rem;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.transfer-amount span {
+  color: var(--text-h);
+  font-weight: 700;
+}
+
+.transfer-field textarea {
+  padding: 12px 16px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  color: var(--text-h);
+  font: inherit;
+  resize: none;
+}
+
+.transfer-field textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.transfer-counter {
+  margin: 0;
+  text-align: right;
+  font-size: 0.8rem;
+}
+
+.transfer-error {
+  min-height: 1.5em;
+  line-height: 1.5;
+  margin: 0;
+  color: var(--error);
+  font-size: 0.85rem;
+}
+
+.transfer-submit {
+  margin-top: auto;
+}

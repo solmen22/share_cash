@@ -5,11 +5,10 @@ import human4 from '../assets/icons/human4.png'
 import human5 from '../assets/icons/human5.png'
 import human6 from '../assets/icons/human6.png'
 
-export type Recipient = {
-  id: string
-  name: string
-  iconUrl: string
-}
+import type { Recipient } from '../types'
+
+// 型は送金画面と共通にするため types.ts で定義している
+export type { Recipient }
 
 // サーバー連携までの仮データ。6人ごとに全種類の顔をランダムに割り当てる。
 const names = [

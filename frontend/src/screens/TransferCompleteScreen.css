@@ -1,0 +1,54 @@
+.transfer-complete {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  min-height: 100svh;
+  padding: 64px 20px 32px;
+}
+
+.transfer-complete-icon {
+  width: 72px;
+}
+
+.transfer-complete-title {
+  margin: 0;
+  color: var(--text-h);
+  font-size: 1.4rem;
+}
+
+.transfer-complete-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--page-bg);
+}
+
+.transfer-complete-amount {
+  margin: 0;
+  color: var(--text-h);
+  font-size: 2rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.transfer-complete-amount span {
+  margin-left: 4px;
+  font-size: 1.1rem;
+}
+
+.transfer-complete-message {
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--bg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.transfer-complete-home {
+  margin-top: auto;
+}
