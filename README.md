@@ -1,6 +1,6 @@
 # share_cash
 
-個人間送金アプリ。スマートフォンの画面幅に合わせた Web アプリとして作成している。現時点ではフロントエンドのみで、サーバーとデータベースはない。
+個人間送金アプリ。スマートフォンの画面幅に合わせた Web アプリとして作成している。画面は `frontend`、API サーバーは `backend`（Python、FastAPI）、DB は PostgreSQL で、表の定義と初期データは `db/init` にある。画面と API サーバーはまだつないでいない。API サーバーと DB の起動方法、API の仕様は `backend/README.md` に記載した。
 
 ## コマンド
 
@@ -44,6 +44,9 @@
 |---|---|
 | `README.md` | このファイル |
 | `.vscode/extensions.json` | VS Code でリポジトリを開いたときに、Oxc 拡張機能（oxlint のエディタ用拡張）を入れるよう案内する設定 |
+| `compose.yaml` | 開発用の PostgreSQL を Docker Compose で起動する設定 |
+| `db/init/` | 表の定義（`01_schema.sql`）と初期データ（`02_seed.sql`） |
+| `backend/` | API サーバー。ファイルの説明は `backend/README.md` に記載した |
 
 ### frontend
 

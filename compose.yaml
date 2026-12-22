@@ -1,0 +1,23 @@
+# 開発用の PostgreSQL。リポジトリ直下で docker compose up -d を実行して起動する
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: share_cash
+      POSTGRES_PASSWORD: share_cash
+      POSTGRES_DB: share_cash
+    ports:
+      - "5432:5432"
+    volumes:
+      # PostgreSQL 18 以降の公式イメージは /var/lib/postgresql に保存する（17 以前の /var/lib/postgresql/data とは異なる）
+      - db-data:/var/lib/postgresql
+      # 初回起動時（db-data が空のとき）だけ、ファイル名の順に SQL を実行する
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U share_cash -d share_cash"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:
