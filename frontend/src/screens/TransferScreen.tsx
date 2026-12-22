@@ -33,6 +33,9 @@ function toDigits(value: string): string {
 
 export function TransferScreen({ balance, recipient, onBack, onComplete }: Props) {
   const [amountDigits, setAmountDigits] = useState('')
+  // 日本語入力の変換中は入力欄の文字をそのまま表示し、確定してから数字に変換する。
+  // 変換中に書き換えると、変換中の文字が二重に入力される
+  const [composingText, setComposingText] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const [sending, setSending] = useState(false)
   const [submitError, setSubmitError] = useState('')
@@ -78,8 +81,18 @@ export function TransferScreen({ balance, recipient, onBack, onComplete }: Props
               inputMode="numeric"
               autoComplete="off"
               placeholder="0"
-              value={amountDigits === '' ? '' : yen.format(amount)}
+              value={composingText ?? (amountDigits === '' ? '' : yen.format(amount))}
+              onCompositionStart={(e) => setComposingText(e.currentTarget.value)}
+              onCompositionEnd={(e) => {
+                setComposingText(null)
+                setAmountDigits(toDigits(e.currentTarget.value))
+              }}
               onChange={(e) => {
+                if (e.nativeEvent instanceof InputEvent && e.nativeEvent.isComposing) {
+                  setComposingText(e.target.value)
+                  return
+                }
+                setComposingText(null)
                 setAmountDigits(toDigits(e.target.value))
                 setSubmitError('')
               }}
