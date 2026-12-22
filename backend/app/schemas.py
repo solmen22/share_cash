@@ -69,8 +69,7 @@ class TransferResponse(CamelModel):
     to_bank_account_number: str
     amount: int
     message: str | None
-    created_at: datetime
-    is_complete: bool
+    completed_at: datetime
     # 送金後の送金元口座の残高
     from_balance: int
 

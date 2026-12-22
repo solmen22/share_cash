@@ -50,7 +50,7 @@ def _resolve_from_account(conn: Connection, user_id: UUID) -> str:
 
 
 def transfer(conn: Connection, user_id: UUID, request: TransferRequest) -> dict[str, Any]:
-    """送金する。残高の減算・加算と履歴の記録を1つのトランザクションで行い、途中で失敗したらすべて取り消す"""
+    """送金する。残高の減算・加算と取引履歴の記録を1つのトランザクションで行い、途中で失敗したらすべて取り消す"""
     to_number = request.to_bank_account_number
 
     with conn.transaction():
@@ -82,16 +82,6 @@ def transfer(conn: Connection, user_id: UUID, request: TransferRequest) -> dict[
         if sender['balance'] < request.amount:
             raise InsufficientBalanceError('残高を超える金額は送金できません')
 
-        history = conn.execute(
-            """
-            INSERT INTO transaction_history
-              (from_bank_account_number, to_bank_account_number, amount, message)
-            VALUES (%s, %s, %s, %s)
-            RETURNING id
-            """,
-            (from_number, to_number, request.amount, request.message),
-        ).fetchone()
-
         from_balance = conn.execute(
             'UPDATE bank_account SET balance = balance - %s WHERE account_number = %s RETURNING balance',
             (request.amount, from_number),
@@ -101,14 +91,16 @@ def transfer(conn: Connection, user_id: UUID, request: TransferRequest) -> dict[
             (request.amount, to_number),
         )
 
-        # 送金元の減算と送金先の加算が終わったため、お金の授受が完了したとして記録する
+        # 取引履歴はお金の授受が完了した送金だけを記録するため、残高の減算と加算の後に追加する
         completed = conn.execute(
             """
-            UPDATE transaction_history SET is_complete = true WHERE id = %s
+            INSERT INTO transaction_history
+              (from_bank_account_number, to_bank_account_number, amount, message)
+            VALUES (%s, %s, %s, %s)
             RETURNING id, from_bank_account_number, to_bank_account_number,
-                      amount, message, created_at, is_complete
+                      amount, message, completed_at
             """,
-            (history['id'],),
+            (from_number, to_number, request.amount, request.message),
         ).fetchone()
 
     return {**completed, 'from_balance': from_balance}
