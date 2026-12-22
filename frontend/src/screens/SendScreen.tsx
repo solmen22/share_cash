@@ -4,11 +4,19 @@ import './SendScreen.css'
 
 type Props = {
   recipients: Recipient[]
+  title?: string
+  selectedRecipientId?: string
   onBack: () => void
   onSelect: (recipient: Recipient) => void
 }
 
-export function SendScreen({ recipients, onBack, onSelect }: Props) {
+export function SendScreen({
+  recipients,
+  title = '送金先を選択',
+  selectedRecipientId,
+  onBack,
+  onSelect,
+}: Props) {
   return (
     <main className="send">
       <header className="send-header">
@@ -16,14 +24,15 @@ export function SendScreen({ recipients, onBack, onSelect }: Props) {
           <img src={chevron} alt="" />
           戻る
         </button>
-        <h1>送金先を選択</h1>
+        <h1>{title}</h1>
       </header>
-      <ul className="send-list" aria-label="送金先">
+      <ul className="send-list" aria-label={title}>
         {recipients.map((recipient) => (
           <li key={recipient.id}>
             <button
               type="button"
-              className="send-recipient"
+              className={`send-recipient ${recipient.id === selectedRecipientId ? 'is-selected' : ''}`}
+              aria-pressed={recipient.id === selectedRecipientId}
               onClick={() => onSelect(recipient)}
             >
               <img className="send-avatar" src={recipient.iconUrl} alt="" />

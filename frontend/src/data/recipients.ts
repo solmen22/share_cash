@@ -10,7 +10,8 @@ import type { Recipient } from '../types'
 // 型は送金画面と共通にするため types.ts で定義している
 export type { Recipient }
 
-// サーバー連携までの仮データ。6人ごとに全種類の顔をランダムに割り当てる。
+// サーバー連携までの仮データ。名前と口座番号はDB初期データ（2000001〜2000018）に合わせ、
+// 6人ごとに全種類の顔をランダムに割り当てる。
 const names = [
   'オニク', 'サカナ', '佐藤 美咲', '田中 陽太', '鈴木 葵', '高橋 蓮',
   '伊藤 結衣', '渡辺 翔', '山本 紬', '中村 颯太', '小林 凛', '加藤 陽菜',
@@ -22,5 +23,10 @@ const available: string[] = []
 export const recipients: Recipient[] = names.map((name, index) => {
   if (!available.length) available.push(...icons)
   const [iconUrl] = available.splice(Math.floor(Math.random() * available.length), 1)
-  return { id: String(index + 1), name, iconUrl }
+  return {
+    id: String(index + 1),
+    name,
+    iconUrl,
+    accountNumber: `200${String(index + 1).padStart(4, '0')}`,
+  }
 })

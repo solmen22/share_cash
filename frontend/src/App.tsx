@@ -4,6 +4,9 @@ import { HomeScreen } from './screens/HomeScreen'
 import { SendScreen } from './screens/SendScreen'
 import { TransferScreen } from './screens/TransferScreen'
 import { TransferCompleteScreen } from './screens/TransferCompleteScreen'
+import { ReceiveScreen, type RequestDraft } from './screens/ReceiveScreen'
+import { RequestConfirmScreen, type RequestPayload } from './screens/RequestConfirmScreen'
+import { RequestCompleteScreen } from './screens/RequestCompleteScreen'
 import { dummyUser } from './data/dummyUser'
 import { recipients } from './data/recipients'
 
@@ -13,11 +16,22 @@ type CompletedTransfer = {
   message: string
 }
 
+type CompletedRequest = {
+  payload: RequestPayload
+  recipient: Recipient
+  amount: number
+  message: string
+  requestedAt: string
+}
+
 function App() {
   const [route, setRoute] = useState(window.location.hash)
   // サーバーができるまでは画面の中だけで残高を持つ。再読み込みすると仮データの値に戻る
   const [balance, setBalance] = useState(dummyUser.balance)
   const [completedTransfer, setCompletedTransfer] = useState<CompletedTransfer | null>(null)
+  const [requestDraft, setRequestDraft] = useState<RequestDraft | null>(null)
+  const [selectedRequestRecipient, setSelectedRequestRecipient] = useState<Recipient | null>(null)
+  const [completedRequest, setCompletedRequest] = useState<CompletedRequest | null>(null)
 
   useEffect(() => {
     const handleRouteChange = () => setRoute(window.location.hash)
@@ -33,6 +47,79 @@ function App() {
         amount={completedTransfer.amount}
         message={completedTransfer.message}
         onHome={() => { window.location.hash = '' }}
+      />
+    )
+  }
+
+  // 再読み込みなどで入力内容が失われた状態で請求先の選択画面を開いた場合は、入力からやり直す
+  if (route === '#receive' || (route === '#receive/select' && !requestDraft)) {
+    return (
+      <ReceiveScreen
+        user={{ ...dummyUser, balance }}
+        initialDraft={requestDraft}
+        onBack={() => { window.location.hash = '' }}
+        onSelectPerson={(draft) => {
+          setRequestDraft(draft)
+          window.location.hash = 'receive/select'
+        }}
+      />
+    )
+  }
+
+  if (route === '#receive/select') {
+    return (
+      <SendScreen
+        recipients={recipients}
+        title="請求先を選択"
+        selectedRecipientId={selectedRequestRecipient?.id}
+        onBack={() => { window.location.hash = 'receive' }}
+        onSelect={(recipient) => {
+          setSelectedRequestRecipient(recipient)
+          setCompletedRequest(null)
+          window.location.hash = 'receive/confirm'
+        }}
+      />
+    )
+  }
+
+  if (route === '#receive/confirm' && requestDraft && selectedRequestRecipient) {
+    return (
+      <RequestConfirmScreen
+        user={{ ...dummyUser, balance }}
+        recipient={selectedRequestRecipient}
+        draft={requestDraft}
+        onBack={() => { window.location.hash = 'receive/select' }}
+        onConfirm={(payload) => {
+          setCompletedRequest({
+            payload,
+            recipient: selectedRequestRecipient,
+            amount: requestDraft.amount,
+            message: requestDraft.message,
+            requestedAt: new Date().toISOString(),
+          })
+          // 完了画面用に内容を保存したので、次回の請求入力は空欄から始める
+          setRequestDraft(null)
+          setSelectedRequestRecipient(null)
+          // 現在の確認画面の履歴をホームに置き換えてから完了画面を開く。
+          // これで完了画面からブラウザの戻るを押しても確認画面ではなくホームへ戻る
+          window.history.replaceState(null, '', '#')
+          window.location.hash = 'receive/complete'
+        }}
+      />
+    )
+  }
+
+  if (route === '#receive/complete' && completedRequest) {
+    return (
+      <RequestCompleteScreen
+        recipient={completedRequest.recipient}
+        amount={completedRequest.amount}
+        message={completedRequest.message}
+        requestedAt={completedRequest.requestedAt}
+        onHome={() => {
+          setCompletedRequest(null)
+          window.location.replace('#')
+        }}
       />
     )
   }
@@ -71,7 +158,7 @@ function App() {
     <HomeScreen
       user={{ ...dummyUser, balance }}
       onSend={() => { window.location.hash = 'send' }}
-      onReceive={() => console.log('もらう')}
+      onReceive={() => { window.location.hash = 'receive' }}
       onHistory={() => console.log('履歴')}
     />
   )

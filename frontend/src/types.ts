@@ -7,9 +7,11 @@ export type User = {
   balance: number
 }
 
-// 送金相手。相手を選ぶ画面（手順2・3）から送金画面へこの形で渡す
+// 送金・請求相手。DBのusersとbank_accountを画面用にまとめた形で、
+// accountNumberはtransaction_historyの口座番号として使う
 export type Recipient = {
   id: string
   name: string
   iconUrl: string
+  accountNumber: string
 }
