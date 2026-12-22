@@ -79,7 +79,7 @@ def test_recipients_lists_every_account_of_a_user(client, db):
 # 送金：成功する場合
 
 
-def test_transfer_moves_money_and_records_completed_history(client, db):
+def test_transfer_moves_money_and_records_history(client, db):
     response = client.post(
         '/api/transfers',
         json={'toBankAccountNumber': ONIKU_ACCOUNT, 'amount': 1000, 'message': 'ランチ代です！'},
@@ -90,14 +90,15 @@ def test_transfer_moves_money_and_records_completed_history(client, db):
     assert body['toBankAccountNumber'] == ONIKU_ACCOUNT
     assert body['amount'] == 1000
     assert body['message'] == 'ランチ代です！'
-    assert body['isComplete'] is True
+    assert body['completedAt'] is not None
     assert body['fromBalance'] == 4000
 
     assert balance(db, MY_ACCOUNT) == 4000
     assert balance(db, ONIKU_ACCOUNT) == 11000
     row = db.execute('SELECT * FROM transaction_history').fetchone()
-    assert row['is_complete'] is True
-    assert row['created_at'] is not None
+    assert row['id'] is not None
+    assert str(row['id']) == body['id']
+    assert row['completed_at'] is not None
 
 
 def test_transfer_whole_balance(client, db):
@@ -230,6 +231,62 @@ def test_db_rejects_negative_balance_and_empty_message(db):
         )
     with pytest.raises(psycopg.errors.CheckViolation):
         add_account(db, '123456', ME)
+
+
+# 請求履歴の制約。請求の API はまだないため、SQL で直接書き込んで確かめる
+
+
+def insert_billing(db, from_user_id=ME, to_account=ONIKU_ACCOUNT, amount=1000, message=None, transaction_id=None):
+    return db.execute(
+        """
+        INSERT INTO billing_history (from_user_id, to_bank_account_number, amount, message, transaction_history_id)
+        VALUES (%s, %s, %s, %s, %s)
+        RETURNING id, created_at, transaction_history_id
+        """,
+        (from_user_id, to_account, amount, message, transaction_id),
+    ).fetchone()
+
+
+def test_billing_can_be_created_unpaid_and_linked_to_a_transaction(client, db):
+    bill = insert_billing(db)
+    assert bill['created_at'] is not None
+    assert bill['transaction_history_id'] is None
+
+    paid = client.post('/api/transfers', json={'toBankAccountNumber': ONIKU_ACCOUNT, 'amount': 1000}).json()
+    db.execute(
+        'UPDATE billing_history SET transaction_history_id = %s WHERE id = %s', (paid['id'], bill['id'])
+    )
+    row = db.execute('SELECT transaction_history_id FROM billing_history').fetchone()
+    assert str(row['transaction_history_id']) == paid['id']
+
+
+def test_one_transaction_cannot_pay_two_billings(client, db):
+    paid = client.post('/api/transfers', json={'toBankAccountNumber': ONIKU_ACCOUNT, 'amount': 1000}).json()
+    insert_billing(db, transaction_id=paid['id'])
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        insert_billing(db, transaction_id=paid['id'])
+
+
+def test_several_unpaid_billings_are_allowed(db):
+    insert_billing(db)
+    insert_billing(db)
+    assert db.execute('SELECT count(*) AS n FROM billing_history').fetchone()['n'] == 2
+
+
+@pytest.mark.parametrize(
+    'kwargs, error',
+    [
+        ({'amount': 0}, psycopg.errors.CheckViolation),
+        ({'message': ''}, psycopg.errors.CheckViolation),
+        ({'message': 'あ' * 51}, psycopg.errors.StringDataRightTruncation),
+        ({'to_account': '9999999'}, psycopg.errors.ForeignKeyViolation),
+        ({'from_user_id': '00000000-0000-4000-8000-999999999999'}, psycopg.errors.ForeignKeyViolation),
+        ({'transaction_id': '00000000-0000-4000-8000-999999999999'}, psycopg.errors.ForeignKeyViolation),
+    ],
+)
+def test_billing_constraints(db, kwargs, error):
+    with pytest.raises(error):
+        insert_billing(db, **kwargs)
 
 
 # 同時に送金した場合

@@ -1,0 +1,84 @@
+.request-detail {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+.request-detail-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 24px;
+  padding: 20px 20px 32px;
+}
+
+.request-detail-date {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.request-detail-requester {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.request-detail-requester img {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.request-detail-requester p {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-h);
+  font-size: 1.3rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.request-detail-requester small {
+  margin-left: 6px;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.request-detail h2 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.request-detail-amount {
+  margin: 0;
+  color: var(--text-h);
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.request-detail-amount span {
+  margin-left: 4px;
+  font-size: 1.4rem;
+}
+
+.request-detail-message {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--page-bg);
+  color: var(--text-h);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.request-detail-pay {
+  margin-top: auto;
+}

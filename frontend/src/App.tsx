@@ -3,17 +3,21 @@ import type { Recipient } from './types'
 import { HomeScreen } from './screens/HomeScreen'
 import { SendScreen } from './screens/SendScreen'
 import { TransferScreen } from './screens/TransferScreen'
+import { RequestDetailScreen } from './screens/RequestDetailScreen'
+import { RequestPaymentScreen } from './screens/RequestPaymentScreen'
 import { TransferCompleteScreen } from './screens/TransferCompleteScreen'
 import { ReceiveScreen, type RequestDraft } from './screens/ReceiveScreen'
 import { RequestConfirmScreen, type RequestPayload } from './screens/RequestConfirmScreen'
 import { RequestCompleteScreen } from './screens/RequestCompleteScreen'
 import { dummyUser } from './data/dummyUser'
 import { recipients } from './data/recipients'
+import { getUnpaidRequests } from './data/paymentRequests'
 
 type CompletedTransfer = {
   recipient: Recipient
   amount: number
   message: string
+  completedAt: string
 }
 
 type CompletedRequest = {
@@ -28,6 +32,8 @@ function App() {
   const [route, setRoute] = useState(window.location.hash)
   // サーバーができるまでは画面の中だけで残高を持つ。再読み込みすると仮データの値に戻る
   const [balance, setBalance] = useState(dummyUser.balance)
+  // 支払いが終わった請求の id。サーバーができたら isComplete の値で判定する
+  const [paidRequestIds, setPaidRequestIds] = useState<string[]>([])
   const [completedTransfer, setCompletedTransfer] = useState<CompletedTransfer | null>(null)
   const [requestDraft, setRequestDraft] = useState<RequestDraft | null>(null)
   const [selectedRequestRecipient, setSelectedRequestRecipient] = useState<Recipient | null>(null)
@@ -46,6 +52,7 @@ function App() {
         recipient={completedTransfer.recipient}
         amount={completedTransfer.amount}
         message={completedTransfer.message}
+        completedAt={completedTransfer.completedAt}
         onHome={() => { window.location.hash = '' }}
       />
     )
@@ -142,9 +149,9 @@ function App() {
             balance={balance}
             recipient={recipient}
             onBack={() => { window.location.hash = 'send' }}
-            onComplete={({ amount, message, newBalance }) => {
+            onComplete={({ amount, message, newBalance, completedAt }) => {
               setBalance(newBalance)
-              setCompletedTransfer({ recipient, amount, message })
+              setCompletedTransfer({ recipient, amount, message, completedAt })
               // 完了後にブラウザの戻るで送金画面へ戻らないよう、履歴を置き換える
               window.location.replace('#complete')
             }}
@@ -154,12 +161,49 @@ function App() {
     )
   }
 
+  const user = { ...dummyUser, balance }
+  const requests = getUnpaidRequests(user.accountNumber).filter(
+    ({ id }) => !paidRequestIds.includes(id),
+  )
+
+  const payingRequest = requests.find(({ id }) => route === `#request/${id}/pay`)
+  if (payingRequest) {
+    return (
+      <RequestPaymentScreen
+        key={payingRequest.id}
+        user={user}
+        request={payingRequest}
+        onBack={() => { window.location.hash = `request/${payingRequest.id}` }}
+        onComplete={({ amount, message, newBalance, completedAt }) => {
+          setBalance(newBalance)
+          setPaidRequestIds((ids) => [...ids, payingRequest.id])
+          setCompletedTransfer({ recipient: payingRequest.requester, amount, message, completedAt })
+          // 完了後にブラウザの戻るで支払い画面へ戻らないよう、履歴を置き換える
+          window.location.replace('#complete')
+        }}
+      />
+    )
+  }
+
+  const request = requests.find(({ id }) => route === `#request/${id}`)
+  if (request) {
+    return (
+      <RequestDetailScreen
+        request={request}
+        onBack={() => { window.location.hash = '' }}
+        onPay={() => { window.location.hash = `request/${request.id}/pay` }}
+      />
+    )
+  }
+
   return (
     <HomeScreen
-      user={{ ...dummyUser, balance }}
+      user={user}
+      requests={requests}
       onSend={() => { window.location.hash = 'send' }}
       onReceive={() => { window.location.hash = 'receive' }}
       onHistory={() => console.log('履歴')}
+      onSelectRequest={({ id }) => { window.location.hash = `request/${id}` }}
     />
   )
 }

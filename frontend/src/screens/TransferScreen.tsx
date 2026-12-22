@@ -14,6 +14,7 @@ export type TransferResult = {
   amount: number
   message: string
   newBalance: number
+  completedAt: string
 }
 
 type Props = {
@@ -39,8 +40,8 @@ export function TransferScreen({ balance, recipient, onBack, onComplete }: Props
     setSending(true)
     setSubmitError('')
     try {
-      const { newBalance } = await sendMoney({ recipientId: recipient.id, amount, message, balance })
-      onComplete({ amount, message, newBalance })
+      const { newBalance, completedAt } = await sendMoney({ recipientId: recipient.id, amount, message, balance })
+      onComplete({ amount, message, newBalance, completedAt })
     } catch (error) {
       setSubmitError(
         error instanceof TransferError ? error.message : '送金できませんでした。もう一度お試しください',

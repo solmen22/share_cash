@@ -8,6 +8,8 @@ export type SendMoneyRequest = {
 
 export type SendMoneyResult = {
   newBalance: number
+  // 送金が完了した日時（ISO 8601 形式）
+  completedAt: string
 }
 
 export class TransferError extends Error {}
@@ -22,5 +24,8 @@ export async function sendMoney(request: SendMoneyRequest): Promise<SendMoneyRes
   if (request.amount > request.balance) {
     throw new TransferError('残高を超える金額は送金できません')
   }
-  return { newBalance: request.balance - request.amount }
+  return {
+    newBalance: request.balance - request.amount,
+    completedAt: new Date().toISOString(),
+  }
 }
