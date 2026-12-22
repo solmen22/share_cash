@@ -1,4 +1,8 @@
 # 開発用の PostgreSQL。リポジトリ直下で docker compose up -d を実行して起動する
+
+# プロジェクト名。指定しないとフォルダ名が使われ、人によってボリューム名（share_cash_db-data）が変わるため固定する
+name: share_cash
+
 services:
   db:
     image: postgres:18
