@@ -52,3 +52,20 @@
 .transfer-complete-home {
   margin-top: auto;
 }
+
+.transfer-complete-accounts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.transfer-complete-accounts dt {
+  color: var(--text);
+}
+
+.transfer-complete-accounts dd {
+  margin: 0;
+  color: var(--text-h);
+}

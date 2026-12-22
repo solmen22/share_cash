@@ -1,35 +1,50 @@
-import type { User } from '../types'
+import type { Account, Me } from '../types'
+import { formatAccount, yen } from '../format'
 import arrowRight from '../assets/icons/arrow-right.png'
 import chevronRight from '../assets/icons/chevron-right.png'
 import wallet from '../assets/icons/wallet.png'
 import './HomeScreen.css'
 
 type Props = {
-  user: User
+  me: Me
+  // 表示する口座。口座を1つも持たない場合は null
+  account: Account | null
+  onSelectAccount: (accountNumber: string) => void
   onSend: () => void
   onReceive: () => void
   onHistory: () => void
 }
 
-const yen = new Intl.NumberFormat('ja-JP')
-
-export function HomeScreen({ user, onSend, onReceive, onHistory }: Props) {
+export function HomeScreen({ me, account, onSelectAccount, onSend, onReceive, onHistory }: Props) {
   return (
     <main className="home">
       <section className="home-user">
-        <img className="home-user-icon" src={user.iconUrl} alt="" />
-        <div>
-          <p className="home-user-name">{user.name}さん</p>
-          <p className="home-user-account">
-            {user.branchName}
-            {user.branchCode} {user.accountNumber}
-          </p>
+        <img className="home-user-icon" src={me.iconUrl} alt="" />
+        <div className="home-user-text">
+          <p className="home-user-name">{me.name}さん</p>
+          {/* 口座が2つ以上ある場合だけ選択欄を出す */}
+          {me.accounts.length > 1 && account ? (
+            <select
+              className="home-account-select"
+              aria-label="表示する口座"
+              value={account.accountNumber}
+              onChange={(e) => onSelectAccount(e.target.value)}
+            >
+              {me.accounts.map((a) => (
+                <option key={a.accountNumber} value={a.accountNumber}>
+                  {formatAccount(a)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <p className="home-user-account">{account ? formatAccount(account) : '口座がありません'}</p>
+          )}
         </div>
       </section>
 
       <section className="home-balance" aria-label="残高">
         <p className="home-balance-amount">
-          {yen.format(user.balance)}
+          {account ? yen.format(account.balance) : '-'}
           <span className="home-balance-unit">円</span>
         </p>
         <p className="home-balance-label">
@@ -39,7 +54,7 @@ export function HomeScreen({ user, onSend, onReceive, onHistory }: Props) {
       </section>
 
       <section className="home-actions">
-        <button type="button" className="home-round-button" onClick={onSend}>
+        <button type="button" className="home-round-button" onClick={onSend} disabled={!account}>
           <img src={arrowRight} alt="" />
           送る
         </button>

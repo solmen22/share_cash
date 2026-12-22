@@ -1,6 +1,6 @@
 # share_cash API サーバー
 
-Python（FastAPI）で作成した API サーバーである。データは PostgreSQL に保存する。画面（`frontend`）とはまだつないでいない。
+Python（FastAPI）で作成した API サーバーである。データは PostgreSQL に保存する。画面（`frontend`）は、Vite の開発用サーバーを通して `/api` 以下を呼び出す。
 
 ## 起動
 
@@ -12,12 +12,12 @@ Docker Desktop を起動した状態で、リポジトリ直下で次を実行�
 docker compose up -d
 ```
 
-初回起動時に `db/init` の SQL が実行され、表の定義と初期データが入る。2回目以降の起動では実行されず、前回までのデータが残る。
+初回起動時に `db/init` の SQL が実行され、表の定義と初期データが入る。データはボリューム `share_cash_db-data` に保存される。2回目以降の起動では SQL は実行されず、前回までのデータが残る。そのため、`db/init` の SQL を変更した場合は、下の表の手順で DB を初期データの状態に戻す必要がある。
 
 | 操作 | コマンド |
 |---|---|
 | 停止する | `docker compose stop` |
-| 初期データの状態に戻す | `docker compose down -v` の後に `docker compose up -d` |
+| 初期データの状態に戻す | `docker compose down`、`docker volume rm share_cash_db-data`、`docker compose up -d` の順に実行する。`docker volume ls` に `share_cash_db-data` が残っていると、初期化が行われず前の DB がそのまま起動する |
 | SQL を直接実行する | `docker compose exec db psql -U share_cash` |
 
 パソコンに PostgreSQL を直接インストールしていて 5432 番の通信口を使っている場合は、`compose.yaml` の `ports` を `"5433:5432"` などに変え、`.env` の `DATABASE_URL` の番号も合わせて変える。
@@ -65,7 +65,7 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 - 送金相手の口座：`GET /api/recipients` は相手ごとに口座の配列を返す。配列の要素が1つなら、画面は選択させずにその口座番号で送金を依頼できる。
 - 送金元の口座：`POST /api/transfers` の `fromBankAccountNumber` は、自分の口座が1つなら省略できる。省略した場合はその口座から送金する。2つ以上あるのに省略すると `ACCOUNT_SELECTION_REQUIRED` で失敗する。
 
-初期データは全員1口座のため、今の画面（口座を1つだけ扱う作り）はこの省略を使って接続できる。
+画面は、口座が1つでも送金元の口座番号を毎回指定して送金を依頼している。
 
 ### 送金の依頼
 

@@ -1,26 +1,28 @@
+import { request } from './client'
+
 export type SendMoneyRequest = {
-  recipientId: string
+  fromBankAccountNumber: string
+  toBankAccountNumber: string
   amount: number
   message: string
-  // サーバーができるまでの仮の引数。サーバーができたら残高はサーバー側で確認する
-  balance: number
 }
 
 export type SendMoneyResult = {
-  newBalance: number
+  id: string
+  fromBankAccountNumber: string
+  toBankAccountNumber: string
+  amount: number
+  message: string | null
+  completedAt: string
+  // 送金後の送金元口座の残高
+  fromBalance: number
 }
 
-export class TransferError extends Error {}
-
-// 送金処理。今は画面の中だけで残高を計算する仮の処理で、サーバーができたらここを通信処理に書き換える
-export async function sendMoney(request: SendMoneyRequest): Promise<SendMoneyResult> {
-  await new Promise((resolve) => setTimeout(resolve, 500))
-
-  if (!Number.isInteger(request.amount) || request.amount <= 0) {
-    throw new TransferError('送金額が正しくありません')
-  }
-  if (request.amount > request.balance) {
-    throw new TransferError('残高を超える金額は送金できません')
-  }
-  return { newBalance: request.balance - request.amount }
+// 送金する。残高の確認と残高の移動は API サーバーが行う
+export function sendMoney({ message, ...rest }: SendMoneyRequest): Promise<SendMoneyResult> {
+  return request<SendMoneyResult>('/transfers', {
+    method: 'POST',
+    // メッセージが空欄の場合は null を送り、DB に NULL で保存させる
+    body: JSON.stringify({ ...rest, message: message === '' ? null : message }),
+  })
 }

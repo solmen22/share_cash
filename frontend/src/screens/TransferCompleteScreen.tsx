@@ -1,18 +1,27 @@
 import type { Recipient } from '../types'
 import { RecipientCard } from '../components/RecipientCard'
+import { yen } from '../format'
 import approval from '../assets/icons/approval.png'
 import './TransferCompleteScreen.css'
 
 type Props = {
   recipient: Recipient
   amount: number
-  message: string
+  message: string | null
+  // 口座が複数ある場合に、どの口座の間で送金したかを表示する。1つしかない場合は null
+  fromAccountLabel: string | null
+  toAccountLabel: string | null
   onHome: () => void
 }
 
-const yen = new Intl.NumberFormat('ja-JP')
-
-export function TransferCompleteScreen({ recipient, amount, message, onHome }: Props) {
+export function TransferCompleteScreen({
+  recipient,
+  amount,
+  message,
+  fromAccountLabel,
+  toAccountLabel,
+  onHome,
+}: Props) {
   return (
     <main className="transfer-complete">
       <img className="transfer-complete-icon" src={approval} alt="" />
@@ -24,6 +33,22 @@ export function TransferCompleteScreen({ recipient, amount, message, onHome }: P
           {yen.format(amount)}
           <span>円</span>
         </p>
+        {(fromAccountLabel || toAccountLabel) && (
+          <dl className="transfer-complete-accounts">
+            {fromAccountLabel && (
+              <>
+                <dt>送金元</dt>
+                <dd>{fromAccountLabel}</dd>
+              </>
+            )}
+            {toAccountLabel && (
+              <>
+                <dt>送金先</dt>
+                <dd>{toAccountLabel}</dd>
+              </>
+            )}
+          </dl>
+        )}
         {message && <p className="transfer-complete-message">{message}</p>}
       </section>
 

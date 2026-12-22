@@ -1,25 +1,23 @@
 import { useState, type FormEvent } from 'react'
-import type { Recipient } from '../types'
+import type { Account, Recipient } from '../types'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { RecipientCard } from '../components/RecipientCard'
-import { sendMoney, TransferError } from '../api/transfer'
+import { ApiError } from '../api/client'
+import { sendMoney, type SendMoneyResult } from '../api/transfer'
+import { formatAccount, yen } from '../format'
 import './TransferScreen.css'
 
 const MESSAGE_MAX_LENGTH = 50
 const AMOUNT_MAX_DIGITS = 9
-const yen = new Intl.NumberFormat('ja-JP')
-
-export type TransferResult = {
-  amount: number
-  message: string
-  newBalance: number
-}
 
 type Props = {
-  balance: number
+  // 自分の口座の一覧
+  accounts: Account[]
+  // 送金元の口座の初期値。ホーム画面で表示していた口座
+  initialFromAccountNumber: string
   recipient: Recipient
   onBack: () => void
-  onComplete: (result: TransferResult) => void
+  onComplete: (result: SendMoneyResult) => void
 }
 
 // 全角数字を半角にし、数字以外と先頭の0を取り除く
@@ -31,7 +29,12 @@ function toDigits(value: string): string {
     .slice(0, AMOUNT_MAX_DIGITS)
 }
 
-export function TransferScreen({ balance, recipient, onBack, onComplete }: Props) {
+export function TransferScreen({ accounts, initialFromAccountNumber, recipient, onBack, onComplete }: Props) {
+  const [fromAccountNumber, setFromAccountNumber] = useState(initialFromAccountNumber)
+  // 相手の口座が1つならその口座に決める。2つ以上なら誤送金を避けるため、選ぶまで空にする
+  const [toAccountNumber, setToAccountNumber] = useState(
+    recipient.accounts.length === 1 ? recipient.accounts[0].accountNumber : '',
+  )
   const [amountDigits, setAmountDigits] = useState('')
   // 日本語入力の変換中は入力欄の文字をそのまま表示し、確定してから数字に変換する。
   // 変換中に書き換えると、変換中の文字が二重に入力される
@@ -40,9 +43,11 @@ export function TransferScreen({ balance, recipient, onBack, onComplete }: Props
   const [sending, setSending] = useState(false)
   const [submitError, setSubmitError] = useState('')
 
+  const fromAccount = accounts.find((a) => a.accountNumber === fromAccountNumber)
+  const balance = fromAccount?.balance ?? 0
   const amount = amountDigits === '' ? 0 : Number(amountDigits)
   const overBalance = amount > balance
-  const canSend = amount > 0 && !overBalance && !sending
+  const canSend = !!fromAccount && toAccountNumber !== '' && amount > 0 && !overBalance && !sending
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -51,12 +56,15 @@ export function TransferScreen({ balance, recipient, onBack, onComplete }: Props
     setSending(true)
     setSubmitError('')
     try {
-      const { newBalance } = await sendMoney({ recipientId: recipient.id, amount, message, balance })
-      onComplete({ amount, message, newBalance })
+      const result = await sendMoney({
+        fromBankAccountNumber: fromAccountNumber,
+        toBankAccountNumber: toAccountNumber,
+        amount,
+        message,
+      })
+      onComplete(result)
     } catch (error) {
-      setSubmitError(
-        error instanceof TransferError ? error.message : '送金できませんでした。もう一度お試しください',
-      )
+      setSubmitError(error instanceof ApiError ? error.message : '送金できませんでした。もう一度お試しください')
       setSending(false)
     }
   }
@@ -67,6 +75,49 @@ export function TransferScreen({ balance, recipient, onBack, onComplete }: Props
 
       <form className="transfer-form" onSubmit={handleSubmit}>
         <RecipientCard recipient={recipient} onClick={onBack} />
+
+        {recipient.accounts.length > 1 && (
+          <div className="transfer-field">
+            <label htmlFor="transfer-to-account">送金先の口座</label>
+            <select
+              id="transfer-to-account"
+              value={toAccountNumber}
+              onChange={(e) => {
+                setToAccountNumber(e.target.value)
+                setSubmitError('')
+              }}
+            >
+              <option value="" disabled>
+                選択してください
+              </option>
+              {recipient.accounts.map((a) => (
+                <option key={a.accountNumber} value={a.accountNumber}>
+                  {formatAccount(a)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {accounts.length > 1 && (
+          <div className="transfer-field">
+            <label htmlFor="transfer-from-account">送金元の口座</label>
+            <select
+              id="transfer-from-account"
+              value={fromAccountNumber}
+              onChange={(e) => {
+                setFromAccountNumber(e.target.value)
+                setSubmitError('')
+              }}
+            >
+              {accounts.map((a) => (
+                <option key={a.accountNumber} value={a.accountNumber}>
+                  {formatAccount(a)}（残高 {yen.format(a.balance)}円）
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <p className="transfer-balance">
           残高 <span>{yen.format(balance)}円</span>
