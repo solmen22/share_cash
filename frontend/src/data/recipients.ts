@@ -18,9 +18,16 @@ const names = [
 ]
 const icons = [human1, human2, human3, human4, human5, human6]
 const available: string[] = []
+// 支店の並びと口座番号は db/init/02_seed.sql と同じ
+const branches = [
+  { branchName: '本店', branchCode: '001' },
+  { branchName: '東支店', branchCode: '101' },
+  { branchName: '西支店', branchCode: '102' },
+]
 
 export const recipients: Recipient[] = names.map((name, index) => {
   if (!available.length) available.push(...icons)
   const [iconUrl] = available.splice(Math.floor(Math.random() * available.length), 1)
-  return { id: String(index + 1), name, iconUrl }
+  const account = { accountNumber: String(2000001 + index), ...branches[index % branches.length] }
+  return { id: String(index + 1), name, iconUrl, accounts: [account] }
 })

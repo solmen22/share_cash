@@ -7,6 +7,6 @@ export const dummyUser: User = {
   iconUrl: human1,
   branchName: 'XX支店',
   branchCode: '123',
-  accountNumber: '123456',
+  accountNumber: '1234567',
   balance: 5000,
 }

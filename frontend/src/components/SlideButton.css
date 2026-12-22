@@ -1,0 +1,93 @@
+.slide-button {
+  --slide-thumb-size: 52px;
+  position: relative;
+  width: 100%;
+  height: 64px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.slide-button-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 64px;
+  color: var(--text-h);
+  font-weight: 700;
+}
+
+.slide-button-fill {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  height: var(--slide-thumb-size);
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.2s ease-out;
+}
+
+.slide-button-thumb {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--slide-thumb-size);
+  height: var(--slide-thumb-size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: grab;
+  /* 横に動かしている間に、画面のスクロールやブラウザの戻る操作が始まらないようにする */
+  touch-action: none;
+  -webkit-touch-callout: none;
+  transition: transform 0.2s ease-out;
+}
+
+.slide-button.is-dragging .slide-button-thumb {
+  cursor: grabbing;
+  transition: none;
+}
+
+.slide-button.is-dragging .slide-button-fill {
+  transition: none;
+}
+
+.slide-button.is-disabled {
+  background: var(--page-bg);
+}
+
+.slide-button.is-disabled .slide-button-label {
+  color: var(--text);
+}
+
+.slide-button.is-disabled :is(.slide-button-fill, .slide-button-thumb) {
+  background: var(--border);
+}
+
+.slide-button.is-disabled .slide-button-thumb {
+  cursor: not-allowed;
+}
+
+.slide-button.is-disabled .slide-button-thumb img {
+  filter: none;
+  opacity: 0.4;
+}
+
+.slide-button-thumb:focus-visible {
+  outline: 3px solid var(--text-h);
+  outline-offset: 2px;
+}
+
+.slide-button-thumb img {
+  width: 24px;
+  /* 黒い矢印の画像を白で表示する */
+  filter: invert(1);
+  pointer-events: none;
+}

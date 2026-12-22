@@ -1,4 +1,4 @@
-import type { User } from '../types'
+import type { PaymentRequest, User } from '../types'
 import arrowRight from '../assets/icons/arrow-right.png'
 import chevronRight from '../assets/icons/chevron-right.png'
 import wallet from '../assets/icons/wallet.png'
@@ -6,14 +6,23 @@ import './HomeScreen.css'
 
 type Props = {
   user: User
+  requests: PaymentRequest[]
   onSend: () => void
   onReceive: () => void
   onHistory: () => void
+  onSelectRequest: (request: PaymentRequest) => void
 }
 
 const yen = new Intl.NumberFormat('ja-JP')
 
-export function HomeScreen({ user, onSend, onReceive, onHistory }: Props) {
+export function HomeScreen({
+  user,
+  requests,
+  onSend,
+  onReceive,
+  onHistory,
+  onSelectRequest,
+}: Props) {
   return (
     <main className="home">
       <section className="home-user">
@@ -53,6 +62,33 @@ export function HomeScreen({ user, onSend, onReceive, onHistory }: Props) {
         履歴
         <img src={chevronRight} alt="" />
       </button>
+
+      <section className="home-requests" aria-labelledby="home-requests-title">
+        <h2 id="home-requests-title">請求</h2>
+        {requests.length > 0 ? (
+          <ul>
+            {requests.map((request) => (
+              <li key={request.id}>
+                <button
+                  type="button"
+                  className="home-request-button"
+                  onClick={() => onSelectRequest(request)}
+                >
+                  <img className="home-request-icon" src={request.requester.iconUrl} alt="" />
+                  <span className="home-request-name">
+                    {request.requester.name}
+                    <small>さんから</small>
+                  </span>
+                  <span className="home-request-amount">{yen.format(request.amount)}円</span>
+                  <img className="home-request-chevron" src={chevronRight} alt="" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="home-requests-empty">請求はありません</p>
+        )}
+      </section>
     </main>
   )
 }
