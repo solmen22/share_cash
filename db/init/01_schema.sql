@@ -17,20 +17,38 @@ CREATE TABLE bank_account (
 
 CREATE INDEX bank_account_user_id_idx ON bank_account (user_id);
 
--- is_complete は、送金元の残高の減算と送金先の残高の加算が両方終わったときに true にする
+-- 取引履歴。お金の授受が完了した送金だけを記録する
 CREATE TABLE transaction_history (
   id                       uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  -- from は払う側、to はもらう側
   from_bank_account_number char(7)     NOT NULL REFERENCES bank_account (account_number),
   to_bank_account_number   char(7)     NOT NULL REFERENCES bank_account (account_number),
   amount                   bigint      NOT NULL CHECK (amount > 0),
   -- メッセージがない場合は空文字ではなく NULL で持つ
   message                  varchar(50) CHECK (message <> ''),
-  created_at               timestamptz NOT NULL DEFAULT now(),
-  is_complete              boolean     NOT NULL DEFAULT false,
+  completed_at             timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT transaction_history_different_accounts
     CHECK (from_bank_account_number <> to_bank_account_number)
 );
 
 -- 履歴画面で、口座ごとに送金した記録と受け取った記録を新しい順に取り出すための索引
-CREATE INDEX transaction_history_from_idx ON transaction_history (from_bank_account_number, created_at DESC);
-CREATE INDEX transaction_history_to_idx   ON transaction_history (to_bank_account_number, created_at DESC);
+CREATE INDEX transaction_history_from_idx ON transaction_history (from_bank_account_number, completed_at DESC);
+CREATE INDEX transaction_history_to_idx   ON transaction_history (to_bank_account_number, completed_at DESC);
+
+-- 請求履歴。from は払う人（ユーザー）、to はもらう口座
+-- 払う人は複数の口座を持てるため、どの口座から払うかは支払い時に決め、取引履歴の from に記録する
+-- 支払われるまで transaction_history_id は NULL。値が入っていれば支払済とする
+CREATE TABLE billing_history (
+  id                     uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  from_user_id           uuid        NOT NULL REFERENCES users (id),
+  to_bank_account_number char(7)     NOT NULL REFERENCES bank_account (account_number),
+  amount                 bigint      NOT NULL CHECK (amount > 0),
+  message                varchar(50) CHECK (message <> ''),
+  created_at             timestamptz NOT NULL DEFAULT now(),
+  -- 1つの取引が2つの請求の支払いとして記録されないよう UNIQUE にする
+  transaction_history_id uuid        UNIQUE REFERENCES transaction_history (id)
+);
+
+-- 払う人ごと、もらう口座ごとに請求を新しい順に取り出すための索引
+CREATE INDEX billing_history_from_idx ON billing_history (from_user_id, created_at DESC);
+CREATE INDEX billing_history_to_idx   ON billing_history (to_bank_account_number, created_at DESC);
