@@ -1,22 +1,26 @@
-import { useEffect, useState } from 'react'
-import type { Recipient } from './types'
+import { useCallback, useEffect, useState } from 'react'
+import type { Me, Recipient } from './types'
+import { ApiError, fetchMe, fetchRecipients } from './api/client'
+import type { SendMoneyResult } from './api/transfer'
+import { formatAccount } from './format'
 import { HomeScreen } from './screens/HomeScreen'
 import { SendScreen } from './screens/SendScreen'
 import { TransferScreen } from './screens/TransferScreen'
 import { TransferCompleteScreen } from './screens/TransferCompleteScreen'
-import { dummyUser } from './data/dummyUser'
-import { recipients } from './data/recipients'
+import { StatusScreen } from './screens/StatusScreen'
 
 type CompletedTransfer = {
   recipient: Recipient
-  amount: number
-  message: string
+  result: SendMoneyResult
 }
 
 function App() {
   const [route, setRoute] = useState(window.location.hash)
-  // サーバーができるまでは画面の中だけで残高を持つ。再読み込みすると仮データの値に戻る
-  const [balance, setBalance] = useState(dummyUser.balance)
+  const [me, setMe] = useState<Me | null>(null)
+  const [recipients, setRecipients] = useState<Recipient[]>([])
+  const [loadError, setLoadError] = useState('')
+  // ホーム画面で表示している自分の口座。送金元の初期値にも使う
+  const [selectedAccountNumber, setSelectedAccountNumber] = useState<string | null>(null)
   const [completedTransfer, setCompletedTransfer] = useState<CompletedTransfer | null>(null)
 
   useEffect(() => {
@@ -25,20 +29,72 @@ function App() {
     return () => window.removeEventListener('hashchange', handleRouteChange)
   }, [])
 
+  const applyMe = useCallback((next: Me) => {
+    setMe(next)
+    // 選んでいた口座がなくなった場合は、最初の口座を表示する
+    setSelectedAccountNumber((current) =>
+      next.accounts.some((a) => a.accountNumber === current) ? current : (next.accounts[0]?.accountNumber ?? null),
+    )
+  }, [])
+
+  // 値を増やすと、自分の情報と送金相手の一覧を読み込み直す
+  const [loadCount, setLoadCount] = useState(0)
+
+  useEffect(() => {
+    // 画面を閉じた後や読み込み直した後に、古い通信の結果で上書きしないようにする
+    let ignore = false
+    Promise.all([fetchMe(), fetchRecipients()])
+      .then(([nextMe, nextRecipients]) => {
+        if (ignore) return
+        applyMe(nextMe)
+        setRecipients(nextRecipients)
+        setLoadError('')
+      })
+      .catch((error: unknown) => {
+        if (ignore) return
+        setLoadError(error instanceof ApiError ? error.message : '読み込みに失敗しました')
+      })
+    return () => {
+      ignore = true
+    }
+  }, [loadCount, applyMe])
+
+  if (loadError) {
+    return (
+      <StatusScreen
+        message={loadError}
+        onRetry={() => {
+          setLoadError('')
+          setLoadCount((n) => n + 1)
+        }}
+      />
+    )
+  }
+  if (!me) {
+    return <StatusScreen message="読み込み中…" />
+  }
+
+  const selectedAccount = me.accounts.find((a) => a.accountNumber === selectedAccountNumber) ?? null
+
   // 再読み込みなどで送金結果が失われた状態で完了画面を開いた場合は、ホームを表示する
   if (route === '#complete' && completedTransfer) {
+    const { recipient, result } = completedTransfer
+    const toAccount = recipient.accounts.find((a) => a.accountNumber === result.toBankAccountNumber)
+    const fromAccount = me.accounts.find((a) => a.accountNumber === result.fromBankAccountNumber)
     return (
       <TransferCompleteScreen
-        recipient={completedTransfer.recipient}
-        amount={completedTransfer.amount}
-        message={completedTransfer.message}
+        recipient={recipient}
+        amount={result.amount}
+        message={result.message}
+        fromAccountLabel={me.accounts.length > 1 && fromAccount ? formatAccount(fromAccount) : null}
+        toAccountLabel={recipient.accounts.length > 1 && toAccount ? formatAccount(toAccount) : null}
         onHome={() => { window.location.hash = '' }}
       />
     )
   }
 
   const recipient = recipients.find(({ id }) => route === `#send/${id}`)
-  if (route === '#send' || recipient) {
+  if (selectedAccount && (route === '#send' || recipient)) {
     return (
       <>
         {/* 戻ったときに一覧のスクロール位置を保つ */}
@@ -52,12 +108,20 @@ function App() {
         {recipient && (
           <TransferScreen
             key={recipient.id}
-            balance={balance}
+            accounts={me.accounts}
+            initialFromAccountNumber={selectedAccount.accountNumber}
             recipient={recipient}
             onBack={() => { window.location.hash = 'send' }}
-            onComplete={({ amount, message, newBalance }) => {
-              setBalance(newBalance)
-              setCompletedTransfer({ recipient, amount, message })
+            onComplete={(result) => {
+              // 送金後の残高をすぐに表示し、その後サーバーから最新の情報を取り直す
+              applyMe({
+                ...me,
+                accounts: me.accounts.map((a) =>
+                  a.accountNumber === result.fromBankAccountNumber ? { ...a, balance: result.fromBalance } : a,
+                ),
+              })
+              void fetchMe().then(applyMe).catch(() => {})
+              setCompletedTransfer({ recipient, result })
               // 完了後にブラウザの戻るで送金画面へ戻らないよう、履歴を置き換える
               window.location.replace('#complete')
             }}
@@ -69,7 +133,9 @@ function App() {
 
   return (
     <HomeScreen
-      user={{ ...dummyUser, balance }}
+      me={me}
+      account={selectedAccount}
+      onSelectAccount={setSelectedAccountNumber}
       onSend={() => { window.location.hash = 'send' }}
       onReceive={() => console.log('もらう')}
       onHistory={() => console.log('履歴')}

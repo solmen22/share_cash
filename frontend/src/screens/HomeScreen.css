@@ -117,3 +117,26 @@
 .home-history-button:active {
   transform: scale(0.97);
 }
+
+.home-user-text {
+  min-width: 0;
+}
+
+.home-account-select {
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.home-round-button:disabled {
+  border-color: var(--border);
+  background: var(--page-bg);
+  color: var(--text);
+  cursor: not-allowed;
+}

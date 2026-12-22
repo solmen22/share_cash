@@ -1,4 +1,4 @@
-import type { Recipient } from '../data/recipients'
+import type { Recipient } from '../types'
 import chevron from '../assets/icons/chevron-right.png'
 import './SendScreen.css'
 
