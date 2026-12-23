@@ -9,6 +9,7 @@ import { HomeScreen } from './screens/HomeScreen'
 import { SendScreen } from './screens/SendScreen'
 import { TransferScreen } from './screens/TransferScreen'
 import { BillingDetailScreen } from './screens/BillingDetailScreen'
+import { BillingDeniedScreen } from './screens/BillingDeniedScreen'
 import { BillingPaymentScreen } from './screens/BillingPaymentScreen'
 import { TransferCompleteScreen } from './screens/TransferCompleteScreen'
 import { StatusScreen } from './screens/StatusScreen'
@@ -42,6 +43,7 @@ function App() {
   // ホーム画面で表示している自分の口座。送金元の初期値にも使う
   const [selectedAccountNumber, setSelectedAccountNumber] = useState<string | null>(null)
   const [completedTransfer, setCompletedTransfer] = useState<CompletedTransfer | null>(null)
+  const [denial, setDenial] = useState<{ billing: Billing; deniedAt: string } | null>(null)
 
   // 請求の入力内容と請求先。請求先の選択画面や確認画面から戻っても残す
   const [requestDraft, setRequestDraft] = useState<RequestDraft | null>(null)
@@ -98,6 +100,7 @@ function App() {
     setLoadError('')
     setSelectedAccountNumber(null)
     setCompletedTransfer(null)
+    setDenial(null)
     // 前のユーザーで入力していた請求の内容を引き継がない
     setRequestDraft(null)
     setRequestRecipientId(null)
@@ -161,7 +164,17 @@ function App() {
   }
 
   if (route === '#history') {
-    return <HistoryScreen hasMultipleAccounts={me.accounts.length > 1} onBack={() => { window.location.hash = '' }} />
+    return <HistoryScreen myName={me.name} hasMultipleAccounts={me.accounts.length > 1} onBack={() => { window.location.hash = '' }} />
+  }
+
+  if (denial && route === `#billing/${denial.billing.id}/denied`) {
+    return (
+      <BillingDeniedScreen
+        billing={denial.billing}
+        deniedAt={denial.deniedAt}
+        onHome={() => { window.location.hash = '' }}
+      />
+    )
   }
 
   if (selectedAccount && route.startsWith('#receive')) {
@@ -288,9 +301,15 @@ function App() {
   if (billing) {
     return (
       <BillingDetailScreen
+        key={billing.id}
         billing={billing}
         onBack={() => { window.location.hash = '' }}
         onPay={() => { window.location.hash = `billing/${billing.id}/pay` }}
+        onDenied={(deniedAt) => {
+          setBillings((current) => current.filter((b) => b.id !== billing.id))
+          setDenial({ billing, deniedAt })
+          window.location.replace(`#billing/${billing.id}/denied`)
+        }}
       />
     )
   }

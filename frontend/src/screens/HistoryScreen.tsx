@@ -7,6 +7,7 @@ import { formatAccount, formatDateTime, yen } from '../format'
 import './HistoryScreen.css'
 
 type Props = {
+  myName: string
   // 自分の口座が2つ以上あるか。ある場合は、各履歴でどの自分の口座を使ったかを表示する
   hasMultipleAccounts: boolean
   onBack: () => void
@@ -23,11 +24,12 @@ const STATUS_OPTIONS: { value: BillingStatus; label: string }[] = [
   { value: 'all', label: 'すべて' },
   { value: 'completed', label: '完了' },
   { value: 'pending', label: '未完了' },
+  { value: 'denied', label: '取消' },
 ]
 
 type Result = { key: string; items?: HistoryItem[]; error?: string }
 
-export function HistoryScreen({ hasMultipleAccounts, onBack }: Props) {
+export function HistoryScreen({ myName, hasMultipleAccounts, onBack }: Props) {
   const [type, setType] = useState<HistoryType>('all')
   const [status, setStatus] = useState<BillingStatus>('all')
   const [reloadCount, setReloadCount] = useState(0)
@@ -91,6 +93,7 @@ export function HistoryScreen({ hasMultipleAccounts, onBack }: Props) {
               <HistoryRow
                 key={`${item.type}:${item.direction}:${item.id}`}
                 item={item}
+                myName={myName}
                 hasMultipleAccounts={hasMultipleAccounts}
               />
             ))}
@@ -134,7 +137,7 @@ function FilterGroup<T extends string>({ label, options, value, onChange }: Filt
 type Detail = { label: string; value: string }
 
 // 履歴1件の見出し・金額・詳細の行を、種類ごとに組み立てる
-function describe(item: HistoryItem, hasMultipleAccounts: boolean) {
+function describe(item: HistoryItem, myName: string, hasMultipleAccounts: boolean) {
   const name = `${item.counterpart.name}さん`
   const account = (a: HistoryItem['counterpartAccount']) => (a ? formatAccount(a) : null)
   const details: (Detail | null)[] = []
@@ -159,7 +162,12 @@ function describe(item: HistoryItem, hasMultipleAccounts: boolean) {
   } else {
     amount = `${yen.format(item.amount)}円`
     amountKind = 'billing'
-    if (item.direction === 'out') {
+    if (item.deniedAt) {
+      title = item.direction === 'out' ? `${name}に請求` : `${name}から請求`
+      // 拒否時には支払口座は決まっていないため、支払う予定だった人を表示する
+      const payer = item.direction === 'out' ? name : `${myName}さん`
+      details.push({ label: '支払元', value: `${payer}（支払いなし）` })
+    } else if (item.direction === 'out') {
       // 自分が請求した：相手が支払いに使った口座を表示する
       title = `${name}に請求`
       if (item.isCompleted) details.push({ label: '支払元', value: account(item.counterpartAccount) ?? '' })
@@ -173,6 +181,7 @@ function describe(item: HistoryItem, hasMultipleAccounts: boolean) {
       }
     }
     details.push({ label: '請求日時', value: formatDateTime(item.occurredAt) })
+    if (item.deniedAt) details.push({ label: '取消日時', value: formatDateTime(item.deniedAt) })
     if (item.isCompleted && item.completedAt) {
       details.push({ label: '支払日時', value: formatDateTime(item.completedAt) })
     }
@@ -180,8 +189,9 @@ function describe(item: HistoryItem, hasMultipleAccounts: boolean) {
   return { title, amount, amountKind, details: details.filter((d): d is Detail => d !== null) }
 }
 
-function HistoryRow({ item, hasMultipleAccounts }: { item: HistoryItem; hasMultipleAccounts: boolean }) {
-  const { title, amount, amountKind, details } = describe(item, hasMultipleAccounts)
+function HistoryRow({ item, myName, hasMultipleAccounts }: { item: HistoryItem } & Omit<Props, 'onBack'>) {
+  const { title, amount, amountKind, details } = describe(item, myName, hasMultipleAccounts)
+  const status = item.deniedAt ? 'denied' : item.isCompleted ? 'completed' : 'pending'
 
   return (
     <li className="history-item">
@@ -194,8 +204,8 @@ function HistoryRow({ item, hasMultipleAccounts }: { item: HistoryItem; hasMulti
 
         <div className="history-item-tags">
           {item.type === 'billing' && (
-            <span className={`history-tag ${item.isCompleted ? 'is-completed' : 'is-pending'}`}>
-              {item.isCompleted ? '完了' : '未完了'}
+            <span className={`history-tag is-${status}`}>
+              {STATUS_OPTIONS.find((option) => option.value === status)?.label}
             </span>
           )}
           {item.type === 'transfer' && item.billingId && <span className="history-tag">請求への支払い</span>}

@@ -19,7 +19,7 @@ SELECT * FROM (
          cu.id AS cp_id, cu.name AS cp_name, cu.icon_url AS cp_icon_url,
          c.account_number AS c_number, c.branch_name AS c_branch_name, c.branch_code AS c_branch_code,
          m.account_number AS m_number, m.branch_name AS m_branch_name, m.branch_code AS m_branch_code,
-         b.id AS billing_id
+         b.id AS billing_id, NULL::timestamptz AS denied_at
   FROM transaction_history t
   JOIN bank_account m ON m.account_number = t.from_bank_account_number AND m.user_id = %(me)s
   JOIN bank_account c ON c.account_number = t.to_bank_account_number
@@ -33,7 +33,7 @@ SELECT * FROM (
          cu.id, cu.name, cu.icon_url,
          c.account_number, c.branch_name, c.branch_code,
          m.account_number, m.branch_name, m.branch_code,
-         b.id
+         b.id, NULL::timestamptz
   FROM transaction_history t
   JOIN bank_account m ON m.account_number = t.to_bank_account_number AND m.user_id = %(me)s
   JOIN bank_account c ON c.account_number = t.from_bank_account_number
@@ -48,7 +48,7 @@ SELECT * FROM (
          cu.id, cu.name, cu.icon_url,
          c.account_number, c.branch_name, c.branch_code,
          m.account_number, m.branch_name, m.branch_code,
-         NULL::uuid
+         NULL::uuid, bh.denied_at
   FROM billing_history bh
   JOIN bank_account m ON m.account_number = bh.to_bank_account_number AND m.user_id = %(me)s
   JOIN users cu ON cu.id = bh.from_user_id
@@ -63,7 +63,7 @@ SELECT * FROM (
          cu.id, cu.name, cu.icon_url,
          c.account_number, c.branch_name, c.branch_code,
          m.account_number, m.branch_name, m.branch_code,
-         NULL::uuid
+         NULL::uuid, bh.denied_at
   FROM billing_history bh
   JOIN bank_account c ON c.account_number = bh.to_bank_account_number
   JOIN users cu ON cu.id = c.user_id
@@ -77,13 +77,15 @@ WHERE (
     OR (%(type)s = 'received' AND type = 'transfer' AND direction = 'in')
     OR (%(type)s = 'billing' AND type = 'billing')
   )
-  -- 請求の状態の絞り込みは請求の行だけにかける。送金と受け取りの行は残す
+  -- 取消のときは、取引の種類が「すべて」でも取り消された請求だけを返す
   AND (
-    type <> 'billing'
-    OR %(status)s = 'all'
-    OR is_completed = (%(status)s = 'completed')
+    %(status)s = 'all'
+    OR (%(status)s = 'denied' AND denied_at IS NOT NULL)
+    OR (%(status)s IN ('completed', 'pending') AND denied_at IS NULL
+        AND (type <> 'billing' OR is_completed = (%(status)s = 'completed')))
   )
-ORDER BY occurred_at DESC, id
+-- 元の請求日時は表示用に残し、取消日時・支払日時・未払いの請求日時の順に採用する
+ORDER BY COALESCE(denied_at, completed_at, occurred_at) DESC, id
 """
 
 
@@ -104,7 +106,7 @@ def list_history(
     conn: Connection = Depends(get_conn),
     user_id: UUID = Depends(get_current_user_id),
 ) -> list[HistoryItem]:
-    """自分が関わる履歴を新しい順に返す。status は請求の行だけを絞り込み、送金と受け取りの行には影響しない"""
+    """自分が関わる履歴を新しい順に返す。取消は拒否日時のある請求だけを返す。"""
     rows = conn.execute(HISTORY_SQL, {'me': user_id, 'type': type, 'status': status}).fetchall()
     return [
         HistoryItem(
@@ -116,6 +118,7 @@ def list_history(
             occurred_at=row['occurred_at'],
             is_completed=row['is_completed'],
             completed_at=row['completed_at'],
+            denied_at=row['denied_at'],
             counterpart={'id': row['cp_id'], 'name': row['cp_name'], 'icon_url': row['cp_icon_url']},
             counterpart_account=_account(row, 'c'),
             my_account=_account(row, 'm'),

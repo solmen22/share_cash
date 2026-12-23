@@ -37,7 +37,7 @@ CREATE INDEX transaction_history_to_idx   ON transaction_history (to_bank_accoun
 
 -- 請求履歴。from は払う人（ユーザー）、to はもらう口座
 -- 払う人は複数の口座を持てるため、どの口座から払うかは支払い時に決め、取引履歴の from に記録する
--- 支払われるまで transaction_history_id は NULL。値が入っていれば支払済とする
+-- transaction_history_id と denied_at が両方 NULL なら未払い
 CREATE TABLE billing_history (
   id                     uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   from_user_id           uuid        NOT NULL REFERENCES users (id),
@@ -46,7 +46,10 @@ CREATE TABLE billing_history (
   message                varchar(50) CHECK (message <> ''),
   created_at             timestamptz NOT NULL DEFAULT now(),
   -- 1つの取引が2つの請求の支払いとして記録されないよう UNIQUE にする
-  transaction_history_id uuid        UNIQUE REFERENCES transaction_history (id)
+  transaction_history_id uuid        UNIQUE REFERENCES transaction_history (id),
+  denied_at              timestamptz,
+  CONSTRAINT billing_history_not_paid_and_denied
+    CHECK (transaction_history_id IS NULL OR denied_at IS NULL)
 );
 
 -- 払う人ごと、もらう口座ごとに請求を新しい順に取り出すための索引

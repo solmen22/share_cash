@@ -34,8 +34,8 @@ export type AccountSummary = RecipientAccount
 
 // 履歴の絞り込み。sent は送金、received は受け取り、billing は請求
 export type HistoryType = 'all' | 'sent' | 'received' | 'billing'
-// 請求の状態の絞り込み。completed は支払済、pending は未払い
-export type BillingStatus = 'all' | 'completed' | 'pending'
+// 請求の状態の絞り込み。completed は支払済、pending は未払い、denied は取消
+export type BillingStatus = 'all' | 'completed' | 'pending' | 'denied'
 
 export type HistoryItem = {
   // transfer は送金・受け取り、billing は請求
@@ -51,6 +51,8 @@ export type HistoryItem = {
   isCompleted: boolean
   // billing は支払われた日時。未払いなら null
   completedAt: string | null
+  // 拒否した請求の取消日時。送金・受け取り・未払い・支払済なら null
+  deniedAt: string | null
   counterpart: { id: string; name: string; iconUrl: string }
   // 相手の口座。transfer の out は送金先、in は送金元。
   // billing の out は相手が支払いに使った口座（未払いなら null）、in は請求の受取口座（支払先）

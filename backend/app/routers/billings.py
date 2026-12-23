@@ -6,13 +6,14 @@ from psycopg import Connection
 from ..db import get_conn, get_current_user_id
 from ..schemas import (
     Billing,
+    BillingDenialResponse,
     BillingPaymentRequest,
     BillingRequest,
     BillingResponse,
     ErrorResponse,
     TransferResponse,
 )
-from ..services.billing import create_billing, list_unpaid_billings, pay_billing
+from ..services.billing import create_billing, deny_billing, list_unpaid_billings, pay_billing
 
 router = APIRouter()
 
@@ -58,7 +59,7 @@ def read_billings(
         400: {'model': ErrorResponse, 'description': '残高不足、送金元の口座の選択が必要'},
         403: {'model': ErrorResponse, 'description': '自分の口座以外からの支払い'},
         404: {'model': ErrorResponse, 'description': '自分宛ての請求または口座が見つからない'},
-        409: {'model': ErrorResponse, 'description': '支払済みの請求'},
+        409: {'model': ErrorResponse, 'description': '支払済みまたは取消済みの請求'},
     },
 )
 def create_billing_payment(
@@ -68,3 +69,20 @@ def create_billing_payment(
     user_id: UUID = Depends(get_current_user_id),
 ) -> TransferResponse:
     return TransferResponse(**pay_billing(conn, user_id, billing_id, request))
+
+
+@router.post(
+    '/billings/{billing_id}/denial',
+    response_model=BillingDenialResponse,
+    summary='自分宛ての未払い請求をことわる',
+    responses={
+        404: {'model': ErrorResponse, 'description': '自分宛ての請求が見つからない'},
+        409: {'model': ErrorResponse, 'description': '支払済みまたは取消済みの請求'},
+    },
+)
+def post_billing_denial(
+    billing_id: UUID,
+    conn: Connection = Depends(get_conn),
+    user_id: UUID = Depends(get_current_user_id),
+) -> BillingDenialResponse:
+    return BillingDenialResponse(**deny_billing(conn, user_id, billing_id))

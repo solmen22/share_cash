@@ -3,7 +3,7 @@ import chevronRight from '../assets/icons/chevron-right.png'
 import './RecipientCard.css'
 
 type Props = {
-  recipient: Recipient
+  recipient: Pick<Recipient, 'name' | 'iconUrl'>
   // 指定すると押せるカードになり、右端に矢印を表示する
   onClick?: () => void
 }

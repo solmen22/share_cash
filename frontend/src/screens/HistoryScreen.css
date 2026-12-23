@@ -139,6 +139,11 @@
   color: var(--error);
 }
 
+.history-tag.is-denied {
+  background: #565c69;
+  color: #fff;
+}
+
 .history-item-date {
   font-size: 0.8rem;
 }
@@ -162,6 +167,7 @@
 
 .history-item-details dd {
   margin: 0;
+  overflow-wrap: anywhere;
   color: var(--text-h);
 }
 

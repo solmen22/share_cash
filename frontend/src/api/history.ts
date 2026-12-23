@@ -1,7 +1,7 @@
 import type { BillingStatus, HistoryItem, HistoryType } from '../types'
 import { request } from './client'
 
-// 履歴を新しい順に取得する。status は請求の行だけを絞り込む
+// 履歴を新しい順に取得する。取消は拒否日時のある請求だけを返す
 export function fetchHistory(type: HistoryType, status: BillingStatus): Promise<HistoryItem[]> {
   const params = new URLSearchParams({ type, status })
   return request<HistoryItem[]>(`/history?${params}`)

@@ -72,6 +72,24 @@ def by_id(items: list[dict]) -> dict[str, dict]:
     return {item['id']: item for item in items}
 
 
+def test_denied_billing_history_for_both_users(client, db, records):
+    billing_id = bill(db, ME, ONIKU_ACCOUNT, 900)
+    response = client.post(f'/api/billings/{billing_id}/denial')
+    denied_at = response.json()['deniedAt']
+    assert by_id(history(client))[billing_id]['deniedAt'] == denied_at
+    for kind in ('all', 'billing'):
+        items = history(client, type=kind, status='denied')
+        assert [item['id'] for item in items] == [billing_id]
+        assert items[0]['direction'] == 'in'
+        assert items[0]['completedAt'] is None and items[0]['isCompleted'] is False
+        for status in ('pending', 'completed'):
+            assert billing_id not in by_id(history(client, type=kind, status=status))
+    other = client.get('/api/history?status=denied', headers={'X-User-Id': ONIKU_ID}).json()
+    assert len(other) == 1 and other[0]['direction'] == 'out'
+    assert other[0]['deniedAt'] == denied_at
+    assert other[0]['counterpart']['id'] == ME
+
+
 def test_history_is_empty_without_records(client):
     assert history(client) == []
 
@@ -79,10 +97,33 @@ def test_history_is_empty_without_records(client):
 def test_all_returns_every_kind_newest_first(client, records):
     items = history(client)
     assert len(items) == 8
-    occurred = [item['occurredAt'] for item in items]
-    assert occurred == sorted(occurred, reverse=True)
+    dates = [item['deniedAt'] or item['completedAt'] or item['occurredAt'] for item in items]
+    assert dates == sorted(dates, reverse=True)
     kinds = {(i['type'], i['direction']) for i in items}
     assert kinds == {('transfer', 'out'), ('transfer', 'in'), ('billing', 'out'), ('billing', 'in')}
+
+
+@pytest.mark.parametrize('action, status', [('payment', 'completed'), ('denial', 'denied')])
+def test_billing_order_uses_action_time_but_keeps_request_time(client, db, action, status):
+    # 古い請求を最後に処理し、請求日時と処理日時の順序が逆になるようにする
+    older = bill(db, ME, ONIKU_ACCOUNT, 100)
+    newer = bill(db, ME, SAKANA_ACCOUNT, 200)
+    db.execute("UPDATE billing_history SET created_at = now() - interval '7 days' WHERE id = %s", (older,))
+    original = by_id(history(client))[older]['occurredAt']
+
+    def finish(billing_id):
+        body = {'json': {}} if action == 'payment' else {}
+        response = client.post(f'/api/billings/{billing_id}/{action}', **body)
+        assert response.is_success, response.text
+
+    finish(newer)
+    pending = bill(db, ME, TANAKA_ACCOUNT, 300)
+    finish(older)
+
+    items = history(client)
+    assert [i['id'] for i in items if i['type'] == 'billing'] == [older, pending, newer]
+    assert by_id(items)[older]['occurredAt'] == original
+    assert [i['id'] for i in history(client, type='billing', status=status)] == [older, newer]
 
 
 def test_sent_transfer_fields(client, records):

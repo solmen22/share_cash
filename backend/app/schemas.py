@@ -105,6 +105,11 @@ class Billing(CamelModel):
     elapsed_days: int
 
 
+class BillingDenialResponse(CamelModel):
+    id: UUID
+    denied_at: datetime
+
+
 class BillingPaymentRequest(MessageModel):
     # 自分の口座が1つの場合は省略できる。複数ある場合は必須
     from_bank_account_number: AccountNumber | None = None
@@ -137,8 +142,8 @@ class Counterpart(CamelModel):
 
 # 履歴の絞り込み。sent は送金、received は受け取り、billing は請求（請求した・請求されたの両方）
 HistoryType = Literal['all', 'sent', 'received', 'billing']
-# 請求の状態の絞り込み。completed は支払済、pending は未払い。送金と受け取りには使わない
-BillingStatus = Literal['all', 'completed', 'pending']
+# completed は支払済、pending は未払い、denied は拒否による取消
+BillingStatus = Literal['all', 'completed', 'pending', 'denied']
 
 
 class HistoryItem(CamelModel):
@@ -149,12 +154,13 @@ class HistoryItem(CamelModel):
     id: UUID
     amount: int
     message: str | None
-    # 並べ替えに使う日時。transfer は完了日時、billing は請求日時
+    # 画面に表示する元の日時。transfer は完了日時、billing は請求日時
     occurred_at: datetime
     # 請求が支払済か。transfer は常に true
     is_completed: bool
     # transfer は完了日時、billing は支払われた日時（未払いなら null）
     completed_at: datetime | None
+    denied_at: datetime | None
     counterpart: Counterpart
     # 相手の口座。transfer の out は送金先、in は送金元。
     # billing の out は相手が支払いに使った口座（未払いなら null）、in は請求の受取口座（支払先）

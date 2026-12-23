@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from uuid import UUID
 
 import psycopg
@@ -6,7 +7,7 @@ import pytest
 from psycopg.rows import dict_row
 
 from app.schemas import BillingPaymentRequest
-from app.services.billing import BillingAlreadyPaidError, pay_billing
+from app.services.billing import BillingAlreadyDeniedError, BillingAlreadyPaidError, deny_billing, pay_billing
 from tests.conftest import TEST_DATABASE_URL
 from tests.test_api import (
     ME,
@@ -40,6 +41,10 @@ def billings_to_me(db):
 
 def pay(client, billing_id=ONIKU_BILLING, **body):
     return client.post(f'/api/billings/{billing_id}/payment', json=body)
+
+
+def deny(client, billing_id=ONIKU_BILLING):
+    return client.post(f'/api/billings/{billing_id}/denial')
 
 
 def transaction_id_of(db, billing_id: str):
@@ -105,6 +110,53 @@ def test_payment_moves_money_and_marks_billing_paid(client, db):
     row = db.execute('SELECT message FROM billing_history WHERE id = %s', (ONIKU_BILLING,)).fetchone()
     assert row['message'] == '忘年会代です'
     assert [b['id'] for b in client.get('/api/billings').json()] == [SAKANA_BILLING]
+
+
+def test_deny_records_time_without_moving_money_and_prevents_payment(client, db):
+    response = deny(client)
+    assert response.status_code == 200
+    assert response.json()['id'] == ONIKU_BILLING
+    denied_at = datetime.fromisoformat(response.json()['deniedAt'].replace('Z', '+00:00'))
+    assert [b['id'] for b in client.get('/api/billings').json()] == [SAKANA_BILLING]
+    for result in (deny(client), pay(client)):
+        assert result.status_code == 409
+        assert result.json()['detail']['code'] == 'BILLING_ALREADY_DENIED'
+    row = db.execute('SELECT denied_at FROM billing_history WHERE id = %s', (ONIKU_BILLING,)).fetchone()
+    assert row['denied_at'] == denied_at
+    assert_unpaid_and_nothing_moved(db)
+
+
+def test_cannot_deny_others_or_paid_billing(client, db):
+    other = insert_billing(db, from_user_id=ONIKU_ID, to_account=MY_ACCOUNT)
+    assert deny(client, other['id']).status_code == 404
+    assert pay(client).status_code == 201
+    result = deny(client)
+    assert result.status_code == 409
+    assert result.json()['detail']['code'] == 'BILLING_ALREADY_PAID'
+    assert db.execute('SELECT count(denied_at) AS n FROM billing_history').fetchone()['n'] == 0
+    with pytest.raises(psycopg.errors.CheckViolation):
+        db.execute('UPDATE billing_history SET denied_at = now() WHERE id = %s', (ONIKU_BILLING,))
+
+
+def test_payment_and_denial_cannot_both_succeed(db):
+    def run(action):
+        with psycopg.connect(TEST_DATABASE_URL, row_factory=dict_row) as conn:
+            try:
+                if action == 'pay':
+                    pay_billing(conn, UUID(ME), UUID(ONIKU_BILLING), BillingPaymentRequest())
+                else:
+                    deny_billing(conn, UUID(ME), UUID(ONIKU_BILLING))
+                return action
+            except (BillingAlreadyPaidError, BillingAlreadyDeniedError):
+                return None
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(run, ['deny', 'pay']))
+    assert results.count(None) == 1
+    row = db.execute('SELECT * FROM billing_history WHERE id = %s', (ONIKU_BILLING,)).fetchone()
+    assert (row['denied_at'] is not None) == ('deny' in results)
+    assert (row['transaction_history_id'] is not None) == ('pay' in results)
+    assert history_count(db) == results.count('pay')
 
 
 def test_paying_twice_is_rejected(client, db):

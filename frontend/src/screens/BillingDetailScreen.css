@@ -79,6 +79,89 @@
   overflow-wrap: anywhere;
 }
 
-.billing-detail-pay {
+.billing-detail-actions {
+  display: grid;
+  gap: 12px;
   margin-top: auto;
+}
+
+.billing-detail-deny {
+  background: var(--accent-bg);
+  color: #155c69;
+}
+
+.billing-detail-deny:is(:hover, :active, :focus-visible) {
+  background: #c4e2e7;
+}
+
+html:has(.billing-denial[open]) {
+  overflow: hidden;
+}
+
+.billing-denial::backdrop {
+  background: rgb(16 24 32 / 52%);
+}
+
+.billing-denial[open] {
+  display: grid;
+  gap: 16px;
+  width: min(390px, 94vw);
+  max-width: none;
+  max-height: 92dvh;
+  padding: 24px 16px 16px;
+  border: 0;
+  border-radius: 20px;
+  color: var(--text);
+  background: var(--bg);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 18%);
+  overscroll-behavior: contain;
+}
+
+.billing-denial-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text);
+  font-size: 1.6rem;
+  cursor: pointer;
+}
+
+.billing-denial .billing-detail-requester {
+  padding-right: 40px;
+}
+
+.billing-denial .billing-detail-requester img {
+  width: 48px;
+  height: 48px;
+}
+
+.billing-denial .billing-detail-amount {
+  font-size: clamp(1.8rem, 8vw, 2.2rem);
+}
+
+#denial-question {
+  margin: 6px 0 0;
+  text-align: center;
+  color: var(--text-h);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.billing-denial-error {
+  margin: 0;
+  color: var(--error);
+}
+
+.billing-denial .slide-button {
+  --accent: var(--error);
+  --accent-bg: #fdecea;
+}
+
+.billing-denial .slide-button-label {
+  font-size: clamp(0.85rem, 4.1vw, 1rem);
 }

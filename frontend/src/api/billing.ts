@@ -37,6 +37,10 @@ export function fetchBillings(): Promise<Billing[]> {
   return request<Billing[]>('/billings')
 }
 
+export function denyBilling(billingId: string): Promise<{ id: string; deniedAt: string }> {
+  return request(`/billings/${billingId}/denial`, { method: 'POST' })
+}
+
 export type PayBillingRequest = {
   billingId: string
   fromBankAccountNumber: string

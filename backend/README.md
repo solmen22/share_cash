@@ -14,6 +14,12 @@ docker compose up -d
 
 初回起動時に `db/init` の SQL が実行され、表の定義と初期データが入る。データはボリューム `share_cash_db-data` に保存される。2回目以降の起動では SQL は実行されず、前回までのデータが残る。
 
+**請求の拒否機能を追加する前から使っている DB** には、リポジトリ直下の PowerShell で次を実行して取消日時の列を追加する。既存データは残る。新規 DB では `01_schema.sql` に含まれるため実行不要。
+
+```powershell
+Get-Content -Raw -Encoding utf8 db/migrations/001_billing_denied_at.sql | docker compose exec -T db psql -U share_cash -d share_cash -v ON_ERROR_STOP=1
+```
+
 既存の開発用 DB に未払い通知の確認用ユーザー「1週間以上前の未払い請求」さんを追加する場合は、次を実行する。再実行しても支払い状況や残高はリセットされない。
 
 ```
@@ -69,6 +75,7 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 | `POST /api/billings` | 請求する。残高は動かさない |
 | `GET /api/billings` | 自分宛ての未払いの請求の一覧。新しい順に、請求した人、もらう口座、金額、メッセージ、請求の日時、経過日数（`elapsedDays`、DBの時刻で満24時間ごとに1日）を返す |
 | `POST /api/billings/<請求の id>/payment` | 請求を支払う |
+| `POST /api/billings/<請求の id>/denial` | 自分宛ての未払い請求を拒否する。本文不要。成功時は 200 で `id` と `deniedAt` を返す。送金は発生しない |
 
 どの API も、要求に `X-User-Id`（ユーザー id）が付いていて `ALLOW_USER_SWITCH` が `true` なら、そのユーザーとして処理する。付いていなければ `CURRENT_USER_ID` のユーザーとして処理する。`X-User-Id` がユーザー id の形式でない場合は 400、DB にいないユーザーの場合は `GET /api/me` が 404 を返す。
 
@@ -96,12 +103,12 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 
 ### 履歴の取得
 
-`GET /api/history?type=all&status=all` の形で呼び出す。
+`GET /api/history?type=all&status=all` の形で呼び出す。取消は `deniedAt`、支払済の請求と送金・受け取りは `completedAt`、未払いの請求は `occurredAt` を使い、新しい順に返す。同じ日時の場合は id の昇順に並べる。
 
 | 項目 | 値 |
 |---|---|
 | `type` | `all`（すべて）、`sent`（送金）、`received`（受け取り）、`billing`（請求）。省略すると `all` |
-| `status` | `all`（すべて）、`completed`（支払済）、`pending`（未払い）。請求の行だけを絞り込み、送金と受け取りの行には影響しない。省略すると `all` |
+| `status` | `all`（すべて、既定）、`completed`（支払済）、`pending`（未払い）、`denied`（取消）。完了・未完了は送金と受け取りを残す。取消は拒否された請求のみ返す |
 
 1件ごとに次の項目を返す。
 
@@ -109,8 +116,9 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 |---|---|
 | `type`、`direction` | `transfer` の `out` は送金、`in` は受け取り。`billing` の `out` は自分が請求した、`in` は自分が請求された |
 | `amount`、`message` | 金額とメッセージ（なければ null） |
-| `occurredAt` | 並べ替えに使う日時。送金・受け取りは完了日時、請求は請求日時 |
+| `occurredAt` | 送金・受け取りは完了日時、請求は支払・取消後も元の請求日時 |
 | `isCompleted`、`completedAt` | 請求が支払済か、支払われた日時。送金・受け取りは常に完了 |
+| `deniedAt` | 請求を拒否した日時。取消以外は null |
 | `counterpart` | 相手のユーザー（id、名前、アイコン） |
 | `counterpartAccount` | 相手の口座。送金は送金先、受け取りは送金元、請求したものは相手が支払いに使った口座（未払いなら null）、請求されたものは支払先 |
 | `myAccount` | 自分の口座。送金は送金元、受け取りは入金先、請求したものは受取口座、請求されたものは自分が支払いに使った口座（未払いなら null） |
@@ -161,6 +169,7 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 | 404 | `ACCOUNT_NOT_FOUND` | 口座が存在しない |
 | 404 | `BILLING_NOT_FOUND` | 請求が存在しない、または自分宛ての請求ではない |
 | 409 | `BILLING_ALREADY_PAID` | 支払済みの請求 |
+| 409 | `BILLING_ALREADY_DENIED` | 取消済みの請求 |
 | 422 | （FastAPI の形式） | 口座番号が7桁の数字でない、金額が範囲外、メッセージが51文字以上など |
 
 ## 表
@@ -172,7 +181,7 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 | `transaction_history` | 取引履歴。お金の授受が完了した送金だけを記録する。`from_bank_account_number` が払う側、`to_bank_account_number` がもらう側 |
 | `billing_history` | 請求履歴（「もらう」の請求）。`from_user_id` が払う人、`to_bank_account_number` がもらう口座 |
 
-請求履歴の `transaction_history_id` は、支払われるまで NULL で、支払われると支払いの取引履歴を指す。値が入っていれば支払済、NULL なら未払いとする。請求の拒否は未払いと区別しない。`transaction_history_id` は UNIQUE のため、1つの取引を2つの請求の支払いとして記録することはできない。
+請求履歴の `transaction_history_id` があれば支払済、`denied_at` があれば取消、両方 NULL なら未払い。支払いと拒否は同じ請求をロックしてから状態を確認する。DB の CHECK 制約でも同時成立を防ぐ。`transaction_history_id` は UNIQUE のため、1つの取引を2つの請求の支払いとして記録することはできない。
 
 払う人は複数の口座を持てるため、請求の時点では払う人の口座を決めず、支払い時に選んだ口座を取引履歴の `from_bank_account_number` に記録する。
 
