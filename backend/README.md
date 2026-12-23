@@ -57,6 +57,20 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 | `GET /api/me` | 自分の名前・アイコンと、口座の一覧（口座番号、支店名、支店番号、残高） |
 | `GET /api/recipients` | 自分以外で口座を持つユーザーと、その口座の一覧。残高は返さない |
 | `POST /api/transfers` | 送金する |
+| `POST /api/billings` | 請求する。残高は動かさない |
+
+### 請求の依頼
+
+```json
+{
+  "fromUserId": "00000000-0000-4000-8000-000000000001",
+  "toBankAccountNumber": "1234567",
+  "amount": 1000,
+  "message": "忘年会代です！"
+}
+```
+
+`fromUserId` はお金を払う相手、`toBankAccountNumber` は受け取る自分の口座である（自分の口座が1つなら省略できる）。`amount` と `message` の条件は送金と同じ。成功すると 201 を返し、`billing_history` に未払い（`transaction_history_id` が NULL）の行が追加される。
 
 ### 口座が複数ある場合の扱い
 
