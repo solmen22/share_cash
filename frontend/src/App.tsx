@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type { DevUser, Me, Recipient } from './types'
 import { ApiError, fetchMe, fetchRecipients } from './api/client'
 import type { SendMoneyResult } from './api/transfer'
+import type { Billing } from './api/billing'
 import { formatAccount } from './format'
 import { HomeScreen } from './screens/HomeScreen'
 import { SendScreen } from './screens/SendScreen'
@@ -11,10 +12,18 @@ import { StatusScreen } from './screens/StatusScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
 import { UserSelectScreen } from './screens/UserSelectScreen'
 import { loadDevUserId, saveDevUserId } from './devUser'
+import { ReceiveScreen, type RequestDraft } from './screens/ReceiveScreen'
+import { RequestConfirmScreen } from './screens/RequestConfirmScreen'
+import { RequestCompleteScreen } from './screens/RequestCompleteScreen'
 
 type CompletedTransfer = {
   recipient: Recipient
   result: SendMoneyResult
+}
+
+type CompletedRequest = {
+  recipient: Recipient
+  billing: Billing
 }
 
 function App() {
@@ -27,6 +36,11 @@ function App() {
   // ホーム画面で表示している自分の口座。送金元の初期値にも使う
   const [selectedAccountNumber, setSelectedAccountNumber] = useState<string | null>(null)
   const [completedTransfer, setCompletedTransfer] = useState<CompletedTransfer | null>(null)
+
+  // 請求の入力内容と請求先。請求先の選択画面や確認画面から戻っても残す
+  const [requestDraft, setRequestDraft] = useState<RequestDraft | null>(null)
+  const [requestRecipientId, setRequestRecipientId] = useState<string | null>(null)
+  const [completedRequest, setCompletedRequest] = useState<CompletedRequest | null>(null)
 
   useEffect(() => {
     const handleRouteChange = () => setRoute(window.location.hash)
@@ -74,6 +88,10 @@ function App() {
     setLoadError('')
     setSelectedAccountNumber(null)
     setCompletedTransfer(null)
+    // 前のユーザーで入力していた請求の内容を引き継がない
+    setRequestDraft(null)
+    setRequestRecipientId(null)
+    setCompletedRequest(null)
     window.location.hash = ''
   }
 
@@ -117,6 +135,77 @@ function App() {
 
   if (route === '#history') {
     return <HistoryScreen hasMultipleAccounts={me.accounts.length > 1} onBack={() => { window.location.hash = '' }} />
+  }
+
+  if (selectedAccount && route.startsWith('#receive')) {
+    if (route === '#receive/complete' && completedRequest) {
+      const { recipient, billing } = completedRequest
+      return (
+        <RequestCompleteScreen
+          recipient={recipient}
+          amount={billing.amount}
+          message={billing.message}
+          requestedAt={billing.createdAt}
+          onHome={() => { window.location.replace('#') }}
+        />
+      )
+    }
+
+    // 再読み込みなどで入力内容が失われた状態で先の画面を開いた場合は、入力からやり直す
+    if (requestDraft && route === '#receive/select') {
+      return (
+        <SendScreen
+          recipients={recipients}
+          title="請求先を選択"
+          selectedRecipientId={requestRecipientId ?? undefined}
+          onBack={() => { window.location.hash = 'receive' }}
+          onSelect={({ id }) => {
+            setRequestRecipientId(id)
+            window.location.hash = 'receive/confirm'
+          }}
+        />
+      )
+    }
+
+    const payer = recipients.find(({ id }) => id === requestRecipientId)
+    if (requestDraft && payer && route === '#receive/confirm') {
+      return (
+        <RequestConfirmScreen
+          me={me}
+          account={selectedAccount}
+          recipient={payer}
+          draft={requestDraft}
+          onBack={() => { window.location.hash = 'receive/select' }}
+          onComplete={(billing) => {
+            setCompletedRequest({ recipient: payer, billing })
+            // 次の請求は空欄から始める
+            setRequestDraft(null)
+            setRequestRecipientId(null)
+            // 確認画面の履歴をホームに置き換えてから完了画面を開き、戻る操作で確認画面に戻らないようにする
+            window.history.replaceState(null, '', '#')
+            window.location.hash = 'receive/complete'
+          }}
+        />
+      )
+    }
+
+    return (
+      <ReceiveScreen
+        me={me}
+        account={selectedAccount}
+        onSelectAccount={setSelectedAccountNumber}
+        initialDraft={requestDraft}
+        onBack={() => {
+          setRequestDraft(null)
+          setRequestRecipientId(null)
+          window.location.hash = ''
+        }}
+        onSelectPerson={(draft) => {
+          setRequestDraft(draft)
+          window.location.hash = 'receive/select'
+        }}
+      />
+    )
   }
 
   const recipient = recipients.find(({ id }) => route === `#send/${id}`)
@@ -163,7 +252,7 @@ function App() {
       account={selectedAccount}
       onSelectAccount={setSelectedAccountNumber}
       onSend={() => { window.location.hash = 'send' }}
-      onReceive={() => console.log('もらう')}
+      onReceive={() => { window.location.hash = 'receive' }}
       onHistory={() => { window.location.hash = 'history' }}
       onChangeUser={() => switchUser(null)}
     />

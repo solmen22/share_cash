@@ -1,0 +1,57 @@
+.request-confirm {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+.request-confirm-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px 20px 32px;
+}
+
+.request-confirm-section h2 {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.request-confirm-amount {
+  margin: 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--page-bg);
+  color: var(--text-h);
+  font-size: 2rem;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.request-confirm-amount span {
+  margin-left: 4px;
+  font-size: 1.1rem;
+}
+
+.request-confirm-message {
+  margin: 0;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--page-bg);
+  color: var(--text-h);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.request-confirm-submit {
+  margin-top: auto;
+}
+
+.request-confirm-error {
+  margin: 0;
+  color: #c0392b;
+  font-size: 0.9rem;
+}

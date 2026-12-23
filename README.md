@@ -36,8 +36,12 @@
 | `#send/<相手のユーザー id>` | 送金（口座の選択、金額とメッセージの入力） | `screens/TransferScreen.tsx` |
 | `#complete` | 送金完了 | `screens/TransferCompleteScreen.tsx` |
 | `#history` | 履歴 | `screens/HistoryScreen.tsx` |
+| `#receive` | 請求の入力（金額とメッセージ） | `screens/ReceiveScreen.tsx` |
+| `#receive/select` | 請求先の選択 | `screens/SendScreen.tsx` |
+| `#receive/confirm` | 請求内容の確認（スライドして請求する） | `screens/RequestConfirmScreen.tsx` |
+| `#receive/complete` | 請求完了 | `screens/RequestCompleteScreen.tsx` |
 
-ホームの「もらう」ボタンは、押すとブラウザの開発者ツールに文字を出すだけで、画面はまだない。
+ホームの「リンクを発行」ボタンは押せない状態にしている。届いた請求を表示して支払う画面はまだない。
 
 ## 口座が複数ある場合の画面
 
@@ -124,6 +128,9 @@
 | `TransferCompleteScreen.tsx`、`.css` | 送金完了画面。相手・金額・メッセージ、口座が2つ以上ある側の口座、「ホームに戻る」ボタンを表示する |
 | `UserSelectScreen.tsx`、`.css` | 検証用のユーザー選択画面。全ユーザーを口座と残高付きで並べ、選んだユーザーを `App.tsx` に渡す |
 | `HistoryScreen.tsx`、`.css` | 履歴画面。種類と請求の状態の選択欄、履歴の一覧を表示する。選択を変えるたびに `api/history.ts` で履歴を取得し直す |
+| `ReceiveScreen.tsx`、`.css` | 請求の入力画面。受け取る口座、請求額、メッセージを入力する |
+| `RequestConfirmScreen.tsx`、`.css` | 請求内容の確認画面。スライドすると `api/billing.ts` の `createBilling` で API に請求を依頼する |
+| `RequestCompleteScreen.tsx`、`.css` | 請求完了画面 |
 | `StatusScreen.tsx`、`.css` | 読み込み中の表示と、読み込みに失敗したときのエラー、「もう一度読み込む」ボタン、「ユーザーを選び直す」ボタンの表示 |
 
 ### frontend/src/components
@@ -132,6 +139,9 @@
 
 | ファイル | 内容 | 使っている画面 |
 |---|---|---|
+| `AccountSummary.tsx`、`.css` | 自分の名前・口座・残高のカード | 請求の入力画面、確認画面 |
+| `SlideButton.tsx`、`.css` | 右端までスライドすると実行するボタン | 請求の確認画面 |
+| `AmountInput.tsx` | 数字だけを入力できる金額欄 | 請求の入力画面 |
 | `ScreenHeader.tsx`、`.css` | 「< 戻る」ボタンとタイトルのヘッダー。見た目は `SendScreen.css` のヘッダーに揃えているため、どちらかを変える場合はもう一方も変える | 送金画面 |
 | `RecipientCard.tsx`、`.css` | 送金相手のアイコンと名前を表示するカード。押したときの処理を渡すと、右端に矢印が付いた押せるカードになる | 送金画面、送金完了画面 |
 
@@ -142,6 +152,7 @@ API サーバーとの通信を置いている。
 | ファイル | 内容 |
 |---|---|
 | `client.ts` | 通信の共通処理と、`fetchMe`（自分の情報）、`fetchRecipients`（送金相手の一覧）、`fetchUsers`（検証用の全ユーザーの一覧）。検証用に選んだユーザーの id を `X-User-Id` として付けて送る。API が失敗を返した場合や接続できなかった場合は、画面に表示する文言を持つ `ApiError` を投げる |
+| `billing.ts` | 請求の依頼 `createBilling` |
 | `transfer.ts` | 送金の依頼 `sendMoney`。メッセージが空欄の場合は null を送る |
 | `history.ts` | 履歴の取得 `fetchHistory`。種類と請求の状態を指定する |
 

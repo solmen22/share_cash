@@ -60,8 +60,22 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 | `POST /api/transfers` | 送金する |
 | `GET /api/history` | 自分が関わる送金・受け取り・請求の履歴を新しい順に返す |
 | `GET /api/users` | 検証用。全ユーザーを口座と残高付きで返す。`ALLOW_USER_SWITCH=false` のときは 404 |
+| `POST /api/billings` | 請求する。残高は動かさない |
 
 どの API も、要求に `X-User-Id`（ユーザー id）が付いていて `ALLOW_USER_SWITCH` が `true` なら、そのユーザーとして処理する。付いていなければ `CURRENT_USER_ID` のユーザーとして処理する。`X-User-Id` がユーザー id の形式でない場合は 400、DB にいないユーザーの場合は `GET /api/me` が 404 を返す。
+
+### 請求の依頼
+
+```json
+{
+  "fromUserId": "00000000-0000-4000-8000-000000000001",
+  "toBankAccountNumber": "1234567",
+  "amount": 1000,
+  "message": "忘年会代です！"
+}
+```
+
+`fromUserId` はお金を払う相手、`toBankAccountNumber` は受け取る自分の口座である（自分の口座が1つなら省略できる）。`amount` と `message` の条件は送金と同じ。成功すると 201 を返し、`billing_history` に未払い（`transaction_history_id` が NULL）の行が追加される。
 
 ### 口座が複数ある場合の扱い
 

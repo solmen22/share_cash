@@ -137,3 +137,26 @@ class HistoryItem(CamelModel):
     my_account: AccountSummary | None
     # transfer が請求への支払いの場合、その請求の id
     billing_id: UUID | None
+
+
+class BillingRequest(CamelModel):
+    # お金を払う相手（ユーザー）。どの口座から払うかは支払い時に決めるため、口座番号ではなくユーザーで指定する
+    from_user_id: UUID
+    # お金を受け取る自分の口座。自分の口座が1つの場合は省略できる
+    to_bank_account_number: AccountNumber | None = None
+    amount: int = Field(strict=True, gt=0, le=AMOUNT_MAX)
+    message: str | None = Field(default=None, max_length=MESSAGE_MAX_LENGTH)
+
+    @field_validator('message', mode='before')
+    @classmethod
+    def empty_message_to_none(cls, value: object) -> object:
+        return None if value == '' else value
+
+
+class BillingResponse(CamelModel):
+    id: UUID
+    from_user_id: UUID
+    to_bank_account_number: str
+    amount: int
+    message: str | None
+    created_at: datetime
