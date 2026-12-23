@@ -78,6 +78,10 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 | `POST /api/transfers` | 送金する |
 | `GET /api/history` | 自分が関わる送金・受け取り・請求の履歴を新しい順に返す |
 | `GET /api/users` | 検証用。全ユーザーを口座と残高付きで返す。`ALLOW_USER_SWITCH=false` のときは 404 |
+| `POST /api/payment-links` | 請求リンクを発行する（`toBankAccountNumber`、`amount`、`message`） |
+| `GET /api/payment-links/{id}` | 請求リンクの内容。ログインが必要 |
+| `DELETE /api/payment-links/{id}` | 発行を取り消し、行を削除する。発行した本人の未払いのリンクだけ |
+| `POST /api/payment-links/{id}/payment` | 請求リンクを支払う（`fromBankAccountNumber`、`message`） |
 | `POST /api/billings` | 請求する。残高は動かさない |
 | `GET /api/billings` | 自分宛ての未払いの請求の一覧。新しい順に、請求した人、もらう口座、金額、メッセージ、請求の日時、経過日数（`elapsedDays`、DBの時刻で満24時間ごとに1日）を返す |
 | `POST /api/billings/<請求の id>/payment` | 請求を支払う |
@@ -319,3 +323,9 @@ pytest
 | `db/init/02_seed.sql` | 初期データ。「サンプル」さん（口座 1234567、残高 5,000円）と送金相手18人（口座 2000001〜2000018、残高 10,000円）。全員1口座。19人分のログイン ID とパスワードのハッシュ。テストはこの状態から始める |
 | `db/init/03_sample_history.sql` | 画面で履歴と請求を確かめるためのデータ。テストでは読み込まない。サンプルさんの送金3件、受け取り2件、請求した2件（支払済1件、未払い1件）、請求された4件（支払済1件、未払い3件。うち2件はオニクさんとサカナさんからの請求で、`tests/test_billings.py` も同じ2件を使う）。取引に合わせて残高を更新するため、DB を作った直後のサンプルさんの残高は 6,900円 になる |
 | `db/init/05_multi_account_users.sql` | 複数の口座を持つユーザーを確かめるためのデータ。テストでは読み込まない。森 大和さん（ユーザー ID の末尾 020）が口座を3つ持つ。3000001（本店、20,000円）、3000002（東支店、3,000円）、3000003（西支店、0円）。0円の口座は残高不足の表示の確認に使う。ログイン ID は `mori_yamato` |
+
+## 請求リンク
+
+リンクは `payment_link_transaction` 表に保存する。作成から1日で失効し、未払いの行は API サーバーが60秒ごとに削除する。支払済の行は履歴に使うため残す。
+
+この表を追加する前に DB を作った場合は、「初期データの状態に戻す」の手順で作り直すか、`db/init/01_schema.sql` の `payment_link_transaction` の部分だけを実行する。

@@ -2,7 +2,6 @@ import { useState } from 'react'
 import type { Billing, Me } from '../types'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { SlideButton } from '../components/SlideButton'
-import { payBilling } from '../api/billing'
 import { ApiError } from '../api/client'
 import type { SendMoneyResult } from '../api/transfer'
 import { formatAccount, yen } from '../format'
@@ -16,12 +15,14 @@ type Props = {
   me: Me
   // 支払い元の口座の初期値。ホーム画面で表示していた口座
   initialFromAccountNumber: string
-  billing: Billing
+  billing: Pick<Billing, 'requester' | 'amount'>
+  // 支払いを API に依頼する
+  onPay: (fromBankAccountNumber: string, message: string) => Promise<SendMoneyResult>
   onBack: () => void
   onComplete: (result: SendMoneyResult) => void
 }
 
-export function BillingPaymentScreen({ me, initialFromAccountNumber, billing, onBack, onComplete }: Props) {
+export function BillingPaymentScreen({ me, initialFromAccountNumber, billing, onPay, onBack, onComplete }: Props) {
   const { requester, amount } = billing
   const [fromAccountNumber, setFromAccountNumber] = useState(initialFromAccountNumber)
   const [message, setMessage] = useState('')
@@ -39,7 +40,7 @@ export function BillingPaymentScreen({ me, initialFromAccountNumber, billing, on
     setSending(true)
     setSubmitError('')
     try {
-      onComplete(await payBilling({ billingId: billing.id, fromBankAccountNumber: fromAccountNumber, message }))
+      onComplete(await onPay(fromAccountNumber, message))
     } catch (error) {
       setSubmitError(error instanceof ApiError ? error.message : '支払えませんでした。もう一度お試しください')
       setSending(false)
