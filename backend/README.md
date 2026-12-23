@@ -20,6 +20,12 @@ docker compose up -d
 docker compose exec db psql -U share_cash -d share_cash -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/04_sample_reminders.sql
 ```
 
+既存の開発用 DB に、複数の口座を持つ確認用ユーザー「森 大和」さんを追加する場合は、次を実行する。再実行しても残高はリセットされない。
+
+```
+docker compose exec db psql -U share_cash -d share_cash -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/05_multi_account_users.sql
+```
+
 | 操作 | コマンド |
 |---|---|
 | 停止する | `docker compose stop` |
@@ -202,7 +208,7 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 pytest
 ```
 
-テスト用の DB の接続先は環境変数 `TEST_DATABASE_URL` で変えられる。テスト用の DB には `01_schema.sql` と `02_seed.sql` だけを入れ、`03_sample_history.sql` は入れない。`tests/test_api.py` で次を確かめている。
+テスト用の DB の接続先は環境変数 `TEST_DATABASE_URL` で変えられる。テスト用の DB には `01_schema.sql` と `02_seed.sql` だけを入れ、`03_sample_history.sql` 以降のファイルは入れない。`tests/test_api.py` で次を確かめている。
 
 - 自分の情報、送金相手の一覧（自分を含まない、残高を返さない、口座が複数ある相手）
 - 送金の成功（残高の移動、取引履歴の記録、全額の送金、メッセージの空欄と50文字、送金元の指定、自分の別の口座への送金）
@@ -259,3 +265,4 @@ pytest
 | `db/init/01_schema.sql` | `users`、`bank_account`、`transaction_history`（取引履歴）、`billing_history`（請求履歴）の表の定義、制約、索引 |
 | `db/init/02_seed.sql` | 初期データ。「サンプル」さん（口座 1234567、残高 5,000円）と送金相手18人（口座 2000001〜2000018、残高 10,000円）。全員1口座。テストはこの状態から始める |
 | `db/init/03_sample_history.sql` | 画面で履歴と請求を確かめるためのデータ。テストでは読み込まない。サンプルさんの送金3件、受け取り2件、請求した2件（支払済1件、未払い1件）、請求された4件（支払済1件、未払い3件。うち2件はオニクさんとサカナさんからの請求で、`tests/test_billings.py` も同じ2件を使う）。取引に合わせて残高を更新するため、DB を作った直後のサンプルさんの残高は 6,900円 になる |
+| `db/init/05_multi_account_users.sql` | 複数の口座を持つユーザーを確かめるためのデータ。テストでは読み込まない。森 大和さん（ユーザー ID の末尾 020）が口座を3つ持つ。3000001（本店、20,000円）、3000002（東支店、3,000円）、3000003（西支店、0円）。0円の口座は残高不足の表示の確認に使う |
