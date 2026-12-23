@@ -8,6 +8,7 @@ import { SendScreen } from './screens/SendScreen'
 import { TransferScreen } from './screens/TransferScreen'
 import { TransferCompleteScreen } from './screens/TransferCompleteScreen'
 import { StatusScreen } from './screens/StatusScreen'
+import { HistoryScreen } from './screens/HistoryScreen'
 
 type CompletedTransfer = {
   recipient: Recipient
@@ -93,6 +94,10 @@ function App() {
     )
   }
 
+  if (route === '#history') {
+    return <HistoryScreen hasMultipleAccounts={me.accounts.length > 1} onBack={() => { window.location.hash = '' }} />
+  }
+
   const recipient = recipients.find(({ id }) => route === `#send/${id}`)
   if (selectedAccount && (route === '#send' || recipient)) {
     return (
@@ -138,7 +143,7 @@ function App() {
       onSelectAccount={setSelectedAccountNumber}
       onSend={() => { window.location.hash = 'send' }}
       onReceive={() => console.log('もらう')}
-      onHistory={() => console.log('履歴')}
+      onHistory={() => { window.location.hash = 'history' }}
     />
   )
 }
