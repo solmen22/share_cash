@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Billing, DevUser, HistoryItem, Me, Recipient } from './types'
-import { ApiError, fetchMe, fetchRecipients } from './api/client'
+import type { Billing, HistoryItem, Me, Recipient } from './types'
+import { ApiError, fetchMe, fetchRecipients, setUnauthorizedHandler } from './api/client'
+import { logout } from './api/auth'
 import { fetchBillings } from './api/billing'
 import type { SendMoneyResult } from './api/transfer'
 import type { CreatedBilling } from './api/billing'
@@ -14,7 +15,7 @@ import { TransferCompleteScreen } from './screens/TransferCompleteScreen'
 import { StatusScreen } from './screens/StatusScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
 import { UserSelectScreen } from './screens/UserSelectScreen'
-import { loadDevUserId, saveDevUserId } from './devUser'
+import { LoginScreen } from './screens/LoginScreen'
 import { ReceiveScreen, type RequestDraft } from './screens/ReceiveScreen'
 import { RequestConfirmScreen } from './screens/RequestConfirmScreen'
 import { RequestCompleteScreen } from './screens/RequestCompleteScreen'
@@ -31,12 +32,14 @@ type CompletedRequest = {
 
 function App() {
   const [route, setRoute] = useState(window.location.hash)
-  // 検証用に選んだユーザーの id。選ぶまではユーザー選択画面を表示する
-  const [devUserId, setDevUserId] = useState<string | null>(loadDevUserId)
+  // ログインの状態。起動直後は確かめている途中（null）。API が 401 を返したら false にしてログイン画面を出す
+  const [loggedIn, setLoggedIn] = useState<boolean | null>(null)
+  // ログインしていないときに、検証用の簡易ログインの画面を開いているか
+  const [showDevLogin, setShowDevLogin] = useState(false)
   const [me, setMe] = useState<Me | null>(null)
   const [recipients, setRecipients] = useState<Recipient[]>([])
   const [billings, setBillings] = useState<Billing[]>([])
-  // 確認は今回の起動中だけ有効。再読み込みやユーザー切り替えで再度通知する
+  // 確認は今回の起動中だけ有効。再読み込みやログインし直したときに再度通知する
   const [reminderAcknowledged, setReminderAcknowledged] = useState(false)
   const [loadError, setLoadError] = useState('')
   // ホーム画面で表示している自分の口座。送金元の初期値にも使う
@@ -66,9 +69,10 @@ function App() {
   // 値を増やすと、自分の情報、送金相手の一覧、自分宛ての請求を読み込み直す
   const [loadCount, setLoadCount] = useState(0)
 
+  // 起動時と、ログインした後、「もう一度読み込む」を押した後に読み込む。
+  // 起動時はこの読み込みの結果でログイン済みかどうかを判断する（401 なら下の処理でログイン画面に移る）
   useEffect(() => {
-    if (!devUserId) return
-    // 画面を閉じた後、読み込み直した後、ユーザーを切り替えた後に、古い通信の結果で上書きしないようにする
+    // 画面を閉じた後、読み込み直した後、ログインし直した後に、古い通信の結果で上書きしないようにする
     let ignore = false
     Promise.all([fetchMe(), fetchRecipients(), fetchBillings()])
       .then(([nextMe, nextRecipients, nextBillings]) => {
@@ -77,20 +81,21 @@ function App() {
         setRecipients(nextRecipients)
         setBillings(nextBillings)
         setLoadError('')
+        setLoggedIn(true)
       })
       .catch((error: unknown) => {
         if (ignore) return
+        // 401 はログイン画面に移る処理（setUnauthorizedHandler）で扱う
+        if (error instanceof ApiError && error.status === 401) return
         setLoadError(error instanceof ApiError ? error.message : '読み込みに失敗しました')
       })
     return () => {
       ignore = true
     }
-  }, [loadCount, applyMe, devUserId])
+  }, [loadCount, applyMe])
 
-  // 検証用：操作するユーザーを切り替える。null ならユーザー選択画面に戻る
-  const switchUser = (user: DevUser | null) => {
-    saveDevUserId(user?.id ?? null)
-    setDevUserId(user?.id ?? null)
+  // ログアウトした後や、ほかのユーザーでログインし直す前に、前のユーザーの情報と入力途中の内容を消す
+  const clearUserState = useCallback(() => {
     setMe(null)
     setRecipients([])
     // 前のユーザー宛ての請求を引き継がない
@@ -104,11 +109,44 @@ function App() {
     setRequestDraft(null)
     setRequestRecipientId(null)
     setCompletedRequest(null)
-    window.location.hash = ''
+  }, [])
+
+  // どの画面の通信でも、401 が返ったらログイン画面に移る。表示していた画面のハッシュは変えず、
+  // ログインした後にその画面に戻る（リンクを開いたときに未ログインだった場合も同じ）
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      clearUserState()
+      setShowDevLogin(false)
+      setLoggedIn(false)
+    })
+    return () => setUnauthorizedHandler(null)
+  }, [clearUserState])
+
+  const handleLoggedIn = () => {
+    clearUserState()
+    setShowDevLogin(false)
+    setLoggedIn(null)
+    setLoadCount((n) => n + 1)
   }
 
-  if (!devUserId) {
-    return <UserSelectScreen onSelect={switchUser} />
+  // ログアウトした後は、次にログインしたときにホームを表示する
+  const handleLogout = () => {
+    void logout()
+      .catch(() => {})
+      .finally(() => {
+        clearUserState()
+        setShowDevLogin(false)
+        setLoggedIn(false)
+        window.location.hash = ''
+      })
+  }
+
+  if (loggedIn === false) {
+    return showDevLogin ? (
+      <UserSelectScreen onLoggedIn={handleLoggedIn} onBack={() => setShowDevLogin(false)} />
+    ) : (
+      <LoginScreen onLoggedIn={handleLoggedIn} onDevLogin={() => setShowDevLogin(true)} />
+    )
   }
   if (loadError) {
     return (
@@ -118,7 +156,7 @@ function App() {
           setLoadError('')
           setLoadCount((n) => n + 1)
         }}
-        onChangeUser={() => switchUser(null)}
+        onLogout={handleLogout}
       />
     )
   }
@@ -342,7 +380,7 @@ function App() {
       onSend={() => { window.location.hash = 'send' }}
       onReceive={() => { window.location.hash = 'receive' }}
       onHistory={() => { window.location.hash = 'history' }}
-      onChangeUser={() => switchUser(null)}
+      onLogout={handleLogout}
       onSelectBilling={({ id }) => { window.location.hash = `billing/${id}` }}
     />
   )

@@ -18,6 +18,15 @@ class CamelModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
+class LoginRequest(CamelModel):
+    login_id: str = Field(min_length=1, max_length=30)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class DevLoginRequest(CamelModel):
+    user_id: UUID
+
+
 class OwnAccount(CamelModel):
     account_number: str
     branch_name: str

@@ -1,20 +1,23 @@
 import os
 from dataclasses import dataclass
-from uuid import UUID
-
-# 初期データの「サンプル」さん
-DEFAULT_CURRENT_USER_ID = '00000000-0000-4000-8000-000000000000'
 
 
 @dataclass(frozen=True)
 class Settings:
     database_url: str
-    # ログイン機能ができるまで、このユーザーを「操作している自分」として扱う
-    current_user_id: UUID
+    # 画面のアドレス。CORS の許可と、状態を変える要求の Origin の確認に使う
     cors_origins: list[str]
-    # 検証用のユーザー切り替え。true の間は、画面が X-User-Id で指定したユーザーとして操作する。
-    # 誰でも他人として操作できるため、開発と検証のとき以外は false にする
+    # 検証用の簡易ログイン。true の間は、ユーザーを選ぶだけでパスワードなしにログインでき、
+    # ユーザーの一覧の API も使える。誰でも他人としてログインできるため、本番では false にする
     allow_user_switch: bool
+    # ログインの Cookie の名前
+    session_cookie_name: str
+    # true にすると、Cookie を HTTPS の通信でだけ送る。本番では true にする
+    cookie_secure: bool
+
+
+def _flag(name: str, default: str) -> bool:
+    return os.getenv(name, default).lower() == 'true'
 
 
 def load_settings() -> Settings:
@@ -23,9 +26,10 @@ def load_settings() -> Settings:
         database_url=os.getenv(
             'DATABASE_URL', 'postgresql://share_cash:share_cash@localhost:5432/share_cash'
         ),
-        current_user_id=UUID(os.getenv('CURRENT_USER_ID', DEFAULT_CURRENT_USER_ID)),
         cors_origins=[origin.strip() for origin in origins.split(',') if origin.strip()],
-        allow_user_switch=os.getenv('ALLOW_USER_SWITCH', 'true').lower() == 'true',
+        allow_user_switch=_flag('ALLOW_USER_SWITCH', 'true'),
+        session_cookie_name=os.getenv('SESSION_COOKIE_NAME', 'share_cash_session'),
+        cookie_secure=_flag('COOKIE_SECURE', 'false'),
     )
 
 
