@@ -85,7 +85,8 @@
   opacity: 0.5;
 }
 
-.send button:is(:hover, :active, :focus-visible) {
+.send button:is(:hover, :active, :focus-visible),
+.send-recipient.is-selected {
   background: var(--accent-bg);
 }
 

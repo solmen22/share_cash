@@ -58,7 +58,7 @@ export function HomeScreen({ me, account, onSelectAccount, onSend, onReceive, on
           <img src={arrowRight} alt="" />
           送る
         </button>
-        <button type="button" className="home-round-button" onClick={onReceive}>
+        <button type="button" className="home-round-button" onClick={onReceive} disabled={!account}>
           <img className="home-icon-flip" src={arrowRight} alt="" />
           もらう
         </button>
