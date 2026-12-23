@@ -17,6 +17,12 @@
   font-size: 1.4rem;
 }
 
+/* 見出しとの間を、ほかの要素の間隔より詰める */
+.transfer-complete-date {
+  margin-top: -12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .transfer-complete-detail {
   display: flex;
   flex-direction: column;

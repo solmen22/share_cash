@@ -13,3 +13,12 @@
   color: var(--text-h);
   text-align: center;
 }
+
+.status-link-button {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

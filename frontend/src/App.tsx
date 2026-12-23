@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Me, Recipient } from './types'
+import type { Billing, DevUser, Me, Recipient } from './types'
 import { ApiError, fetchMe, fetchRecipients } from './api/client'
+import { fetchBillings } from './api/billing'
 import type { SendMoneyResult } from './api/transfer'
-import type { Billing } from './api/billing'
+import type { CreatedBilling } from './api/billing'
 import { formatAccount } from './format'
 import { HomeScreen } from './screens/HomeScreen'
 import { SendScreen } from './screens/SendScreen'
 import { TransferScreen } from './screens/TransferScreen'
+import { BillingDetailScreen } from './screens/BillingDetailScreen'
+import { BillingPaymentScreen } from './screens/BillingPaymentScreen'
 import { TransferCompleteScreen } from './screens/TransferCompleteScreen'
 import { StatusScreen } from './screens/StatusScreen'
+import { HistoryScreen } from './screens/HistoryScreen'
+import { UserSelectScreen } from './screens/UserSelectScreen'
+import { loadDevUserId, saveDevUserId } from './devUser'
 import { ReceiveScreen, type RequestDraft } from './screens/ReceiveScreen'
 import { RequestConfirmScreen } from './screens/RequestConfirmScreen'
 import { RequestCompleteScreen } from './screens/RequestCompleteScreen'
@@ -20,13 +26,16 @@ type CompletedTransfer = {
 
 type CompletedRequest = {
   recipient: Recipient
-  billing: Billing
+  billing: CreatedBilling
 }
 
 function App() {
   const [route, setRoute] = useState(window.location.hash)
+  // 検証用に選んだユーザーの id。選ぶまではユーザー選択画面を表示する
+  const [devUserId, setDevUserId] = useState<string | null>(loadDevUserId)
   const [me, setMe] = useState<Me | null>(null)
   const [recipients, setRecipients] = useState<Recipient[]>([])
+  const [billings, setBillings] = useState<Billing[]>([])
   const [loadError, setLoadError] = useState('')
   // ホーム画面で表示している自分の口座。送金元の初期値にも使う
   const [selectedAccountNumber, setSelectedAccountNumber] = useState<string | null>(null)
@@ -51,17 +60,19 @@ function App() {
     )
   }, [])
 
-  // 値を増やすと、自分の情報と送金相手の一覧を読み込み直す
+  // 値を増やすと、自分の情報、送金相手の一覧、自分宛ての請求を読み込み直す
   const [loadCount, setLoadCount] = useState(0)
 
   useEffect(() => {
-    // 画面を閉じた後や読み込み直した後に、古い通信の結果で上書きしないようにする
+    if (!devUserId) return
+    // 画面を閉じた後、読み込み直した後、ユーザーを切り替えた後に、古い通信の結果で上書きしないようにする
     let ignore = false
-    Promise.all([fetchMe(), fetchRecipients()])
-      .then(([nextMe, nextRecipients]) => {
+    Promise.all([fetchMe(), fetchRecipients(), fetchBillings()])
+      .then(([nextMe, nextRecipients, nextBillings]) => {
         if (ignore) return
         applyMe(nextMe)
         setRecipients(nextRecipients)
+        setBillings(nextBillings)
         setLoadError('')
       })
       .catch((error: unknown) => {
@@ -71,8 +82,29 @@ function App() {
     return () => {
       ignore = true
     }
-  }, [loadCount, applyMe])
+  }, [loadCount, applyMe, devUserId])
 
+  // 検証用：操作するユーザーを切り替える。null ならユーザー選択画面に戻る
+  const switchUser = (user: DevUser | null) => {
+    saveDevUserId(user?.id ?? null)
+    setDevUserId(user?.id ?? null)
+    setMe(null)
+    setRecipients([])
+    // 前のユーザー宛ての請求を引き継がない
+    setBillings([])
+    setLoadError('')
+    setSelectedAccountNumber(null)
+    setCompletedTransfer(null)
+    // 前のユーザーで入力していた請求の内容を引き継がない
+    setRequestDraft(null)
+    setRequestRecipientId(null)
+    setCompletedRequest(null)
+    window.location.hash = ''
+  }
+
+  if (!devUserId) {
+    return <UserSelectScreen onSelect={switchUser} />
+  }
   if (loadError) {
     return (
       <StatusScreen
@@ -81,11 +113,28 @@ function App() {
           setLoadError('')
           setLoadCount((n) => n + 1)
         }}
+        onChangeUser={() => switchUser(null)}
       />
     )
   }
   if (!me) {
     return <StatusScreen message="読み込み中…" />
+  }
+
+  // 送金または請求の支払いが終わったときの処理
+  function completeTransfer(recipient: Recipient, result: SendMoneyResult) {
+    if (!me) return
+    // 送金後の残高をすぐに表示し、その後サーバーから最新の情報を取り直す
+    applyMe({
+      ...me,
+      accounts: me.accounts.map((a) =>
+        a.accountNumber === result.fromBankAccountNumber ? { ...a, balance: result.fromBalance } : a,
+      ),
+    })
+    void fetchMe().then(applyMe).catch(() => {})
+    setCompletedTransfer({ recipient, result })
+    // 完了後にブラウザの戻るで送金画面へ戻らないよう、履歴を置き換える
+    window.location.replace('#complete')
   }
 
   const selectedAccount = me.accounts.find((a) => a.accountNumber === selectedAccountNumber) ?? null
@@ -100,11 +149,16 @@ function App() {
         recipient={recipient}
         amount={result.amount}
         message={result.message}
+        completedAt={result.completedAt}
         fromAccountLabel={me.accounts.length > 1 && fromAccount ? formatAccount(fromAccount) : null}
         toAccountLabel={recipient.accounts.length > 1 && toAccount ? formatAccount(toAccount) : null}
         onHome={() => { window.location.hash = '' }}
       />
     )
+  }
+
+  if (route === '#history') {
+    return <HistoryScreen hasMultipleAccounts={me.accounts.length > 1} onBack={() => { window.location.hash = '' }} />
   }
 
   if (selectedAccount && route.startsWith('#receive')) {
@@ -197,22 +251,42 @@ function App() {
             initialFromAccountNumber={selectedAccount.accountNumber}
             recipient={recipient}
             onBack={() => { window.location.hash = 'send' }}
-            onComplete={(result) => {
-              // 送金後の残高をすぐに表示し、その後サーバーから最新の情報を取り直す
-              applyMe({
-                ...me,
-                accounts: me.accounts.map((a) =>
-                  a.accountNumber === result.fromBankAccountNumber ? { ...a, balance: result.fromBalance } : a,
-                ),
-              })
-              void fetchMe().then(applyMe).catch(() => {})
-              setCompletedTransfer({ recipient, result })
-              // 完了後にブラウザの戻るで送金画面へ戻らないよう、履歴を置き換える
-              window.location.replace('#complete')
-            }}
+            onComplete={(result) => completeTransfer(recipient, result)}
           />
         )}
       </>
+    )
+  }
+
+  const payingBilling = billings.find(({ id }) => route === `#billing/${id}/pay`)
+  if (selectedAccount && payingBilling) {
+    const { id, requester, toAccount } = payingBilling
+    return (
+      <BillingPaymentScreen
+        key={id}
+        me={me}
+        initialFromAccountNumber={selectedAccount.accountNumber}
+        billing={payingBilling}
+        onBack={() => { window.location.hash = `billing/${id}` }}
+        onComplete={(result) => {
+          setBillings((current) => current.filter((b) => b.id !== id))
+          completeTransfer(
+            recipients.find((r) => r.id === requester.id) ?? { ...requester, accounts: [toAccount] },
+            result,
+          )
+        }}
+      />
+    )
+  }
+
+  const billing = billings.find(({ id }) => route === `#billing/${id}`)
+  if (billing) {
+    return (
+      <BillingDetailScreen
+        billing={billing}
+        onBack={() => { window.location.hash = '' }}
+        onPay={() => { window.location.hash = `billing/${billing.id}/pay` }}
+      />
     )
   }
 
@@ -220,10 +294,13 @@ function App() {
     <HomeScreen
       me={me}
       account={selectedAccount}
+      billings={billings}
       onSelectAccount={setSelectedAccountNumber}
       onSend={() => { window.location.hash = 'send' }}
       onReceive={() => { window.location.hash = 'receive' }}
-      onHistory={() => console.log('履歴')}
+      onHistory={() => { window.location.hash = 'history' }}
+      onChangeUser={() => switchUser(null)}
+      onSelectBilling={({ id }) => { window.location.hash = `billing/${id}` }}
     />
   )
 }

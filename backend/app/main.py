@@ -7,7 +7,7 @@ from fastapi.responses import JSONResponse
 
 from .config import settings
 from .db import create_pool
-from .routers import billings, me, recipients, transfers
+from .routers import billings, history, me, recipients, transfers, users
 from .services.transfer import TransferError
 
 
@@ -39,4 +39,6 @@ async def handle_transfer_error(_: Request, error: TransferError) -> JSONRespons
 app.include_router(me.router, prefix='/api')
 app.include_router(recipients.router, prefix='/api')
 app.include_router(transfers.router, prefix='/api')
+app.include_router(history.router, prefix='/api')
+app.include_router(users.router, prefix='/api')
 app.include_router(billings.router, prefix='/api')

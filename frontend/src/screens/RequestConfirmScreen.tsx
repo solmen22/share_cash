@@ -5,7 +5,7 @@ import { RecipientCard } from '../components/RecipientCard'
 import { AccountSummary } from '../components/AccountSummary'
 import { SlideButton } from '../components/SlideButton'
 import { ApiError } from '../api/client'
-import { createBilling, type Billing } from '../api/billing'
+import { createBilling, type CreatedBilling } from '../api/billing'
 import { yen } from '../format'
 import type { RequestDraft } from './ReceiveScreen'
 import './RequestConfirmScreen.css'
@@ -16,7 +16,7 @@ type Props = {
   recipient: Recipient
   draft: RequestDraft
   onBack: () => void
-  onComplete: (billing: Billing) => void
+  onComplete: (billing: CreatedBilling) => void
 }
 
 export function RequestConfirmScreen({ me, account, recipient, draft, onBack, onComplete }: Props) {

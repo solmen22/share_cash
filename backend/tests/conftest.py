@@ -24,6 +24,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.main import app  # noqa: E402
 
 INIT_SQL_DIR = Path(__file__).resolve().parents[2] / 'db' / 'init'
+TEST_SQL_FILES = ['01_schema.sql', '02_seed.sql']
 
 
 def _ensure_test_database() -> None:
@@ -46,8 +47,9 @@ def reset_database(_test_database: None) -> None:
     with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as conn:
         conn.execute('DROP SCHEMA public CASCADE')
         conn.execute('CREATE SCHEMA public')
-        for sql_file in sorted(INIT_SQL_DIR.glob('*.sql')):
-            conn.execute(sql_file.read_text(encoding='utf-8'))
+        # 03_sample_history.sql（画面確認用の履歴）は入れない。テストは履歴が空の状態から始める
+        for name in TEST_SQL_FILES:
+            conn.execute((INIT_SQL_DIR / name).read_text(encoding='utf-8'))
 
 
 @pytest.fixture

@@ -15,6 +15,9 @@ export type Me = {
   accounts: Account[]
 }
 
+// 検証用のユーザー選択画面に出すユーザー
+export type DevUser = Me
+
 // 送金相手の口座。残高は持たない
 export type RecipientAccount = Omit<Account, 'balance'>
 
@@ -24,4 +27,49 @@ export type Recipient = {
   name: string
   iconUrl: string
   accounts: RecipientAccount[]
+}
+
+// 履歴に表示する口座。残高は含まない
+export type AccountSummary = RecipientAccount
+
+// 履歴の絞り込み。sent は送金、received は受け取り、billing は請求
+export type HistoryType = 'all' | 'sent' | 'received' | 'billing'
+// 請求の状態の絞り込み。completed は支払済、pending は未払い
+export type BillingStatus = 'all' | 'completed' | 'pending'
+
+export type HistoryItem = {
+  // transfer は送金・受け取り、billing は請求
+  type: 'transfer' | 'billing'
+  // transfer の out は送金、in は受け取り。billing の out は自分が請求した、in は自分が請求された
+  direction: 'out' | 'in'
+  id: string
+  amount: number
+  message: string | null
+  // transfer は完了日時、billing は請求日時
+  occurredAt: string
+  // 請求が支払済か。transfer は常に true
+  isCompleted: boolean
+  // billing は支払われた日時。未払いなら null
+  completedAt: string | null
+  counterpart: { id: string; name: string; iconUrl: string }
+  // 相手の口座。transfer の out は送金先、in は送金元。
+  // billing の out は相手が支払いに使った口座（未払いなら null）、in は請求の受取口座（支払先）
+  counterpartAccount: AccountSummary | null
+  // 自分の口座。transfer の out は送金元、in は入金先。
+  // billing の out は請求の受取口座、in は自分が支払いに使った口座（未払いなら null）
+  myAccount: AccountSummary | null
+  // transfer が請求への支払いの場合、その請求の id
+  billingId: string | null
+}
+
+// 自分宛ての未払いの請求
+export type Billing = {
+  id: string
+  // 請求した人
+  requester: Omit<Recipient, 'accounts'>
+  // 支払ったお金が入る、請求した人の口座
+  toAccount: RecipientAccount
+  amount: number
+  message: string | null
+  createdAt: string
 }

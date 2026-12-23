@@ -1,4 +1,4 @@
-import type { Account, Me } from '../types'
+import type { Account, Billing, Me } from '../types'
 import { formatAccount, yen } from '../format'
 import arrowRight from '../assets/icons/arrow-right.png'
 import chevronRight from '../assets/icons/chevron-right.png'
@@ -9,15 +9,33 @@ type Props = {
   me: Me
   // 表示する口座。口座を1つも持たない場合は null
   account: Account | null
+  // 自分宛ての未払いの請求
+  billings: Billing[]
   onSelectAccount: (accountNumber: string) => void
   onSend: () => void
   onReceive: () => void
   onHistory: () => void
+  // 検証用：ユーザー選択画面に戻る
+  onChangeUser: () => void
+  onSelectBilling: (billing: Billing) => void
 }
 
-export function HomeScreen({ me, account, onSelectAccount, onSend, onReceive, onHistory }: Props) {
+export function HomeScreen({
+  me,
+  account,
+  billings,
+  onSelectAccount,
+  onSend,
+  onReceive,
+  onHistory,
+  onSelectBilling,
+  onChangeUser,
+}: Props) {
   return (
     <main className="home">
+      <button type="button" className="home-change-user" onClick={onChangeUser}>
+        ユーザーを切り替える（検証用）
+      </button>
       <section className="home-user">
         <img className="home-user-icon" src={me.iconUrl} alt="" />
         <div className="home-user-text">
@@ -68,6 +86,33 @@ export function HomeScreen({ me, account, onSelectAccount, onSend, onReceive, on
         履歴
         <img src={chevronRight} alt="" />
       </button>
+
+      <section className="home-billings" aria-labelledby="home-billings-title">
+        <h2 id="home-billings-title">請求</h2>
+        {billings.length > 0 ? (
+          <ul>
+            {billings.map((billing) => (
+              <li key={billing.id}>
+                <button
+                  type="button"
+                  className="home-billing-button"
+                  onClick={() => onSelectBilling(billing)}
+                >
+                  <img className="home-billing-icon" src={billing.requester.iconUrl} alt="" />
+                  <span className="home-billing-name">
+                    {billing.requester.name}
+                    <small>さんから</small>
+                  </span>
+                  <span className="home-billing-amount">{yen.format(billing.amount)}円</span>
+                  <img className="home-billing-chevron" src={chevronRight} alt="" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="home-billings-empty">請求はありません</p>
+        )}
+      </section>
     </main>
   )
 }
