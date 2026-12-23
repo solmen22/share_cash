@@ -174,3 +174,12 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.history-resend {
+  align-self: flex-end;
+  width: auto;
+  margin-top: 6px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 0.9rem;
+}

@@ -10,6 +10,7 @@ type Props = {
   // 自分の口座が2つ以上あるか。ある場合は、各履歴でどの自分の口座を使ったかを表示する
   hasMultipleAccounts: boolean
   onBack: () => void
+  onResend: (item: HistoryItem) => void
 }
 
 const TYPE_OPTIONS: { value: HistoryType; label: string }[] = [
@@ -27,7 +28,7 @@ const STATUS_OPTIONS: { value: BillingStatus; label: string }[] = [
 
 type Result = { key: string; items?: HistoryItem[]; error?: string }
 
-export function HistoryScreen({ hasMultipleAccounts, onBack }: Props) {
+export function HistoryScreen({ hasMultipleAccounts, onBack, onResend }: Props) {
   const [type, setType] = useState<HistoryType>('all')
   const [status, setStatus] = useState<BillingStatus>('all')
   const [reloadCount, setReloadCount] = useState(0)
@@ -92,6 +93,7 @@ export function HistoryScreen({ hasMultipleAccounts, onBack }: Props) {
                 key={`${item.type}:${item.direction}:${item.id}`}
                 item={item}
                 hasMultipleAccounts={hasMultipleAccounts}
+                onResend={onResend}
               />
             ))}
           </ul>
@@ -180,7 +182,9 @@ function describe(item: HistoryItem, hasMultipleAccounts: boolean) {
   return { title, amount, amountKind, details: details.filter((d): d is Detail => d !== null) }
 }
 
-function HistoryRow({ item, hasMultipleAccounts }: { item: HistoryItem; hasMultipleAccounts: boolean }) {
+type HistoryRowProps = Pick<Props, 'hasMultipleAccounts' | 'onResend'> & { item: HistoryItem }
+
+function HistoryRow({ item, hasMultipleAccounts, onResend }: HistoryRowProps) {
   const { title, amount, amountKind, details } = describe(item, hasMultipleAccounts)
 
   return (
@@ -212,6 +216,11 @@ function HistoryRow({ item, hasMultipleAccounts }: { item: HistoryItem; hasMulti
         </dl>
 
         {item.message && <p className="history-item-message">{item.message}</p>}
+        {item.type === 'transfer' && item.direction === 'out' && item.counterpartAccount && (
+          <button type="button" className="secondary-button history-resend" onClick={() => onResend(item)}>
+            <span aria-hidden="true">↻</span> 再度送る
+          </button>
+        )}
       </div>
     </li>
   )

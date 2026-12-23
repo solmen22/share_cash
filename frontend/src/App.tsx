@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Billing, DevUser, Me, Recipient } from './types'
+import type { Billing, DevUser, HistoryItem, Me, Recipient } from './types'
 import { ApiError, fetchMe, fetchRecipients } from './api/client'
 import { fetchBillings } from './api/billing'
 import type { SendMoneyResult } from './api/transfer'
@@ -39,6 +39,7 @@ function App() {
   const [loadError, setLoadError] = useState('')
   // ホーム画面で表示している自分の口座。送金元の初期値にも使う
   const [selectedAccountNumber, setSelectedAccountNumber] = useState<string | null>(null)
+  const [resend, setResend] = useState<HistoryItem | null>(null)
   const [completedTransfer, setCompletedTransfer] = useState<CompletedTransfer | null>(null)
 
   // 請求の入力内容と請求先。請求先の選択画面や確認画面から戻っても残す
@@ -94,6 +95,7 @@ function App() {
     setBillings([])
     setLoadError('')
     setSelectedAccountNumber(null)
+    setResend(null)
     setCompletedTransfer(null)
     // 前のユーザーで入力していた請求の内容を引き継がない
     setRequestDraft(null)
@@ -157,8 +159,41 @@ function App() {
     )
   }
 
-  if (route === '#history') {
-    return <HistoryScreen hasMultipleAccounts={me.accounts.length > 1} onBack={() => { window.location.hash = '' }} />
+  if (route === '#history' || route.startsWith('#history/send/')) {
+    const item = resend && route === `#history/send/${resend.id}` ? resend : null
+    const recipient = item && recipients.find((r) => r.id === item.counterpart.id)
+    const toAccount = recipient?.accounts.find((a) => a.accountNumber === item?.counterpartAccount?.accountNumber)
+    const onBack = () => { window.location.hash = 'history' }
+    if (item && (!recipient || !toAccount || !selectedAccount)) {
+      return <StatusScreen message="前回の送金先または送金元の口座が見つかりません" onRetry={onBack} />
+    }
+    return (
+      <>
+        {/* 再送金から戻ったときも履歴の絞り込みを保つ */}
+        <div hidden={!!item}>
+          <HistoryScreen
+            hasMultipleAccounts={me.accounts.length > 1}
+            onBack={() => { window.location.hash = '' }}
+            onResend={(entry) => {
+              setResend(entry)
+              window.location.hash = `history/send/${entry.id}`
+              window.scrollTo(0, 0)
+            }}
+          />
+        </div>
+        {item && recipient && toAccount && selectedAccount && (
+          <TransferScreen
+            key={item.id}
+            accounts={me.accounts}
+            initialFromAccountNumber={selectedAccount.accountNumber}
+            recipient={recipient}
+            resend={{ toAccountNumber: toAccount.accountNumber, amount: item.amount }}
+            onBack={onBack}
+            onComplete={(result) => completeTransfer(recipient, result)}
+          />
+        )}
+      </>
+    )
   }
 
   if (selectedAccount && route.startsWith('#receive')) {
