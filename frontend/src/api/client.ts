@@ -1,4 +1,5 @@
-import type { Me, Recipient } from '../types'
+import type { DevUser, Me, Recipient } from '../types'
+import { loadDevUserId } from '../devUser'
 
 export class ApiError extends Error {
   readonly status: number
@@ -20,6 +21,8 @@ function errorFrom(status: number, body: ErrorBody | null): ApiError {
     const { message, code } = detail as { message: string; code?: string }
     return new ApiError(message, status, code)
   }
+  // FastAPI の HTTPException は detail に文言だけを入れて返す（例：ユーザーが見つかりません）
+  if (typeof detail === 'string' && status < 500) return new ApiError(detail, status)
   if (status === 422) return new ApiError('入力内容が正しくありません', status)
   // 開発中は、API サーバーが止まっていると Vite の転送が 500 番台を返す
   if (status >= 500) {
@@ -32,9 +35,15 @@ function errorFrom(status: number, body: ErrorBody | null): ApiError {
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
+    // 検証用のユーザー切り替え：選んだユーザーの id を付けて、そのユーザーとして API を呼び出す
+    const userId = loadDevUserId()
     response = await fetch(`/api${path}`, {
       ...init,
-      headers: { 'Content-Type': 'application/json', ...init?.headers },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(userId ? { 'X-User-Id': userId } : {}),
+        ...init?.headers,
+      },
     })
   } catch {
     throw new ApiError('サーバーに接続できませんでした', 0)
@@ -51,4 +60,9 @@ export function fetchMe(): Promise<Me> {
 
 export function fetchRecipients(): Promise<Recipient[]> {
   return request<Recipient[]>('/recipients')
+}
+
+// 検証用のユーザー選択画面に出す全ユーザー
+export function fetchUsers(): Promise<DevUser[]> {
+  return request<DevUser[]>('/users')
 }

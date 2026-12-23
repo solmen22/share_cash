@@ -256,7 +256,7 @@ def test_billing_can_be_created_unpaid_and_linked_to_a_transaction(client, db):
     db.execute(
         'UPDATE billing_history SET transaction_history_id = %s WHERE id = %s', (paid['id'], bill['id'])
     )
-    row = db.execute('SELECT transaction_history_id FROM billing_history').fetchone()
+    row = db.execute('SELECT transaction_history_id FROM billing_history WHERE id = %s', (bill['id'],)).fetchone()
     assert str(row['transaction_history_id']) == paid['id']
 
 
@@ -333,3 +333,66 @@ def test_mutual_transfers_do_not_deadlock(db):
     assert results == ['ok'] * 40
     assert balance(db, MY_ACCOUNT) == 5000
     assert balance(db, ONIKU_ACCOUNT) == 10000
+
+
+# 請求
+
+
+def billing_count(db) -> int:
+    return db.execute('SELECT count(*) AS n FROM billing_history').fetchone()['n']
+
+
+def test_billing_is_recorded_without_moving_money(client, db):
+    response = client.post(
+        '/api/billings',
+        json={'fromUserId': ONIKU_ID, 'toBankAccountNumber': MY_ACCOUNT, 'amount': 99, 'message': ''},
+    )
+    assert response.status_code == 201
+    body = response.json()
+    assert body['fromUserId'] == ONIKU_ID
+    assert body['toBankAccountNumber'] == MY_ACCOUNT
+    assert body['amount'] == 99
+    assert body['message'] is None
+    assert body['createdAt']
+    row = db.execute('SELECT * FROM billing_history').fetchone()
+    assert str(row['id']) == body['id']
+    assert row['transaction_history_id'] is None
+    assert balance(db, MY_ACCOUNT) == 5000
+    assert balance(db, ONIKU_ACCOUNT) == 10000
+    assert history_count(db) == 0
+
+
+def test_billing_can_exceed_own_balance_and_omit_account(client):
+    response = client.post('/api/billings', json={'fromUserId': ONIKU_ID, 'amount': 999_999_999})
+    assert response.status_code == 201
+    assert response.json()['toBankAccountNumber'] == MY_ACCOUNT
+
+
+@pytest.mark.parametrize(
+    'body, status, code',
+    [
+        ({'fromUserId': ME, 'amount': 1}, 400, 'SELF_BILLING'),
+        ({'fromUserId': '00000000-0000-4000-8000-999999999999', 'amount': 1}, 404, 'PAYER_NOT_FOUND'),
+        ({'fromUserId': ONIKU_ID, 'toBankAccountNumber': ONIKU_ACCOUNT, 'amount': 1}, 403, 'NOT_OWN_ACCOUNT'),
+        ({'fromUserId': ONIKU_ID, 'toBankAccountNumber': '9999999', 'amount': 1}, 404, 'ACCOUNT_NOT_FOUND'),
+    ],
+)
+def test_billing_rejected(client, db, body, status, code):
+    response = client.post('/api/billings', json=body)
+    assert response.status_code == status
+    assert response.json()['detail']['code'] == code
+    assert billing_count(db) == 0
+
+
+def test_billing_requires_account_selection_when_several(client, db):
+    add_account(db, '1234568', ME)
+    response = client.post('/api/billings', json={'fromUserId': ONIKU_ID, 'amount': 1})
+    assert response.status_code == 400
+    assert response.json()['detail']['code'] == 'ACCOUNT_SELECTION_REQUIRED'
+
+
+@pytest.mark.parametrize('extra', [{'amount': 0}, {'amount': '1'}, {'amount': 1, 'message': 'あ' * 51}])
+def test_billing_invalid_input(client, db, extra):
+    response = client.post('/api/billings', json={'fromUserId': ONIKU_ID, **extra})
+    assert response.status_code == 422
+    assert billing_count(db) == 0

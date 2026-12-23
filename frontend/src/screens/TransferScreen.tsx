@@ -1,14 +1,15 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState } from 'react'
 import type { Account, Recipient } from '../types'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { RecipientCard } from '../components/RecipientCard'
+import { SlideButton } from '../components/SlideButton'
+import { AmountInput } from '../components/AmountInput'
 import { ApiError } from '../api/client'
 import { sendMoney, type SendMoneyResult } from '../api/transfer'
 import { formatAccount, yen } from '../format'
 import './TransferScreen.css'
 
 const MESSAGE_MAX_LENGTH = 50
-const AMOUNT_MAX_DIGITS = 9
 
 type Props = {
   // 自分の口座の一覧
@@ -20,15 +21,6 @@ type Props = {
   onComplete: (result: SendMoneyResult) => void
 }
 
-// 全角数字を半角にし、数字以外と先頭の0を取り除く
-function toDigits(value: string): string {
-  return value
-    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-    .replace(/[^0-9]/g, '')
-    .replace(/^0+/, '')
-    .slice(0, AMOUNT_MAX_DIGITS)
-}
-
 export function TransferScreen({ accounts, initialFromAccountNumber, recipient, onBack, onComplete }: Props) {
   const [fromAccountNumber, setFromAccountNumber] = useState(initialFromAccountNumber)
   // 相手の口座が1つならその口座に決める。2つ以上なら誤送金を避けるため、選ぶまで空にする
@@ -36,10 +28,9 @@ export function TransferScreen({ accounts, initialFromAccountNumber, recipient, 
     recipient.accounts.length === 1 ? recipient.accounts[0].accountNumber : '',
   )
   const [amountDigits, setAmountDigits] = useState('')
-  // 日本語入力の変換中は入力欄の文字をそのまま表示し、確定してから数字に変換する。
-  // 変換中に書き換えると、変換中の文字が二重に入力される
-  const [composingText, setComposingText] = useState<string | null>(null)
   const [message, setMessage] = useState('')
+  // 画面が描き直される前に2回目の操作が来ても二重に送金しないよう、ref でも送信中を持つ
+  const sendingRef = useRef(false)
   const [sending, setSending] = useState(false)
   const [submitError, setSubmitError] = useState('')
 
@@ -49,9 +40,9 @@ export function TransferScreen({ accounts, initialFromAccountNumber, recipient, 
   const overBalance = amount > balance
   const canSend = !!fromAccount && toAccountNumber !== '' && amount > 0 && !overBalance && !sending
 
-  async function handleSubmit(event: FormEvent) {
-    event.preventDefault()
-    if (!canSend) return
+  async function handleSend() {
+    if (!canSend || sendingRef.current) return
+    sendingRef.current = true
 
     setSending(true)
     setSubmitError('')
@@ -65,6 +56,7 @@ export function TransferScreen({ accounts, initialFromAccountNumber, recipient, 
       onComplete(result)
     } catch (error) {
       setSubmitError(error instanceof ApiError ? error.message : '送金できませんでした。もう一度お試しください')
+      sendingRef.current = false
       setSending(false)
     }
   }
@@ -73,7 +65,8 @@ export function TransferScreen({ accounts, initialFromAccountNumber, recipient, 
     <main className="transfer">
       <ScreenHeader title="送金" onBack={onBack} />
 
-      <form className="transfer-form" onSubmit={handleSubmit}>
+      {/* Enter キーでは送金せず、スライドしたときだけ送金する */}
+      <form className="transfer-form" onSubmit={(e) => e.preventDefault()}>
         <RecipientCard recipient={recipient} onClick={onBack} />
 
         {recipient.accounts.length > 1 && (
@@ -126,25 +119,11 @@ export function TransferScreen({ accounts, initialFromAccountNumber, recipient, 
         <div className="transfer-field">
           <label htmlFor="transfer-amount">送金額</label>
           <div className={`transfer-amount ${overBalance ? 'is-error' : ''}`}>
-            <input
+            <AmountInput
               id="transfer-amount"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              placeholder="0"
-              value={composingText ?? (amountDigits === '' ? '' : yen.format(amount))}
-              onCompositionStart={(e) => setComposingText(e.currentTarget.value)}
-              onCompositionEnd={(e) => {
-                setComposingText(null)
-                setAmountDigits(toDigits(e.currentTarget.value))
-              }}
-              onChange={(e) => {
-                if (e.nativeEvent instanceof InputEvent && e.nativeEvent.isComposing) {
-                  setComposingText(e.target.value)
-                  return
-                }
-                setComposingText(null)
-                setAmountDigits(toDigits(e.target.value))
+              digits={amountDigits}
+              onChange={(digits) => {
+                setAmountDigits(digits)
                 setSubmitError('')
               }}
               aria-invalid={overBalance}
@@ -178,9 +157,13 @@ export function TransferScreen({ accounts, initialFromAccountNumber, recipient, 
           </p>
         )}
 
-        <button type="submit" className="primary-button transfer-submit" disabled={!canSend}>
-          {sending ? '送金中…' : '送金する'}
-        </button>
+        <div className="transfer-submit">
+          <SlideButton
+            label={sending ? '送金中…' : 'スライドして送金する'}
+            disabled={!canSend}
+            onComplete={() => void handleSend()}
+          />
+        </div>
       </form>
     </main>
   )

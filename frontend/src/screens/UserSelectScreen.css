@@ -1,0 +1,101 @@
+.user-select {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+.user-select-header {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.user-select-header h1 {
+  margin: 0 0 6px;
+  color: var(--text-h);
+  font-size: 1.15rem;
+}
+
+.user-select-header p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.user-select-note {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 40px 20px;
+  text-align: center;
+}
+
+.user-select-note p {
+  margin: 0;
+}
+
+.user-select-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.user-select-list li {
+  border-bottom: 1px solid var(--border);
+}
+
+/* 送金先一覧（SendScreen.css）の行と同じ見た目にしている */
+.user-select-item {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 20px;
+  border: 0;
+  background: transparent;
+  color: var(--text-h);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.user-select-item:is(:hover, :active, :focus-visible) {
+  background: var(--accent-bg);
+}
+
+.user-select-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.user-select-icon {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.user-select-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.user-select-name {
+  font-size: 1.05rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.user-select-name small {
+  margin-left: 6px;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.user-select-account {
+  color: var(--text);
+  font-size: 0.8rem;
+}
