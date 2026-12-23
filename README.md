@@ -1,6 +1,6 @@
 # share_cash
 
-個人間送金アプリ。スマートフォンの画面幅に合わせた Web アプリとして作成している。画面は `frontend`、API サーバーは `backend`（Python、FastAPI）、DB は PostgreSQL で、表の定義と初期データは `db/init` にある。画面は API サーバーから自分の情報、送金相手の一覧を取得し、送金を API サーバーに依頼する。API サーバーと DB の起動方法、API の仕様は `backend/README.md` に記載した。
+個人間送金アプリ。スマートフォンの画面幅に合わせた Web アプリとして作成している。画面は `frontend`、API サーバーは `backend`（Python、FastAPI）、DB は PostgreSQL で、表の定義と初期データは `db/init` にある。画面は API サーバーから自分の情報、送金相手の一覧、自分宛ての請求を取得し、送金と請求の支払いを API サーバーに依頼する。API サーバーと DB の起動方法、API の仕様は `backend/README.md` に記載した。
 
 ## コマンド
 
@@ -34,7 +34,9 @@
 | `#`（なし） | ホーム | `screens/HomeScreen.tsx` |
 | `#send` | 送金先一覧 | `screens/SendScreen.tsx` |
 | `#send/<相手のユーザー id>` | 送金（口座の選択、金額とメッセージの入力） | `screens/TransferScreen.tsx` |
-| `#complete` | 送金完了 | `screens/TransferCompleteScreen.tsx` |
+| `#billing/<請求の id>` | 請求の詳細 | `screens/BillingDetailScreen.tsx` |
+| `#billing/<請求の id>/pay` | 請求の支払い（メッセージの入力） | `screens/BillingPaymentScreen.tsx` |
+| `#complete` | 送金完了（請求の支払いと共通） | `screens/TransferCompleteScreen.tsx` |
 | `#history` | 履歴 | `screens/HistoryScreen.tsx` |
 | `#receive` | 請求の入力（金額とメッセージ） | `screens/ReceiveScreen.tsx` |
 | `#receive/select` | 請求先の選択 | `screens/SendScreen.tsx` |
@@ -69,6 +71,14 @@
 - メッセージは任意で、50文字までとした。
 - 送金後は完了画面へ移り、ブラウザの戻る操作では送金画面に戻らない。
 - 完了画面を開いたまま再読み込みすると、送金結果が失われるためホームを表示する。
+
+## 請求の画面の仕様
+
+- ホーム画面に、自分宛ての未払いの請求を新しい順に表示する。支払った請求は表示しなくなる。
+- 金額と送金先は請求の内容で決まり、画面では変えられない。残高が足りない場合は支払えない。
+- 誤タップを防ぐため、支払いはつまみを右端まで動かして実行する。
+- 自分の口座が2つ以上ある場合は、支払い元の口座の選択欄を表示する。
+- 請求を断る機能と、請求を作る機能（「もらう」）はまだない。
 
 ## ファイル構成
 
@@ -110,9 +120,9 @@
 | ファイル | 内容 |
 |---|---|
 | `main.tsx` | React を起動し、`App` を `index.html` の `<div id="root">` に描画する |
-| `App.tsx` | ユーザーが選ばれていなければユーザー選択画面を表示する。選ばれていれば API から自分の情報と送金相手の一覧を読み込み、URL の `#` 以降を読み取って表示する画面を切り替える。ホーム画面で選んだ口座と、直前の送金結果もここで保持し、各画面に渡す。送金後は自分の情報を読み込み直して残高を更新する |
+| `App.tsx` | ユーザーが選ばれていなければユーザー選択画面を表示する。選ばれていれば API から自分の情報、送金相手の一覧、自分宛ての請求を読み込み、URL の `#` 以降を読み取って表示する画面を切り替える。ホーム画面で選んだ口座と、直前の送金結果もここで保持し、各画面に渡す。送金後は自分の情報を読み込み直して残高を更新する |
 | `index.css` | アプリ全体の色、文字、画面幅（最大 430px で中央寄せ）、共通ボタン（`primary-button`、`secondary-button`）の見た目 |
-| `types.ts` | API が返す JSON の型。`Me` は自分の情報（id、名前、アイコン、口座の配列）、`Account` は自分の口座（口座番号、支店名、支店番号、残高）、`Recipient` は送金相手（id、名前、アイコン、口座の配列）、`RecipientAccount` は送金相手の口座（残高を含まない）、`HistoryItem` は履歴1件、`DevUser` は検証用のユーザー選択画面に出すユーザー |
+| `types.ts` | API が返す JSON の型。`Me` は自分の情報（id、名前、アイコン、口座の配列）、`Account` は自分の口座（口座番号、支店名、支店番号、残高）、`Recipient` は送金相手（id、名前、アイコン、口座の配列）、`RecipientAccount` は送金相手の口座（残高を含まない）、`HistoryItem` は履歴1件、`DevUser` は検証用のユーザー選択画面に出すユーザー、`Billing` は自分宛ての未払いの請求（請求した人、もらう口座など） |
 | `devUser.ts` | 検証用に選んだユーザーの id を、タブごとに保存・読み込みする |
 | `format.ts` | 金額の3桁区切り、口座の表示（例：XX支店123 1234567）、日時の表示（例：2026/12/01 12:30、日本時間）の共通処理 |
 
@@ -122,15 +132,17 @@
 
 | ファイル | 内容 |
 |---|---|
-| `HomeScreen.tsx`、`.css` | ホーム画面。自分のアイコン・名前・口座、残高、「送る」「もらう」「履歴」ボタン、検証用の「ユーザーを切り替える」ボタンを表示する。口座が2つ以上ある場合は口座の選択欄を表示する |
+| `HomeScreen.tsx`、`.css` | ホーム画面。自分のアイコン・名前・口座、残高、「送る」「もらう」「履歴」ボタン、自分宛ての請求の一覧、検証用の「ユーザーを切り替える」ボタンを表示する。口座が2つ以上ある場合は口座の選択欄を表示する |
 | `SendScreen.tsx`、`.css` | 送金先一覧。送金相手をアイコン付きで並べ、選んだ相手を `App.tsx` に渡す |
 | `TransferScreen.tsx`、`.css` | 送金画面。選んだ相手、口座の選択欄（口座が2つ以上ある場合）、残高、送金額とメッセージの入力欄、送金ボタンを表示する。入力の検査（残高超過、0円、送金先の口座の未選択）と送金ボタンの無効化もここで行い、送金は `api/transfer.ts` の `sendMoney` で API に依頼する。API が拒否した場合はその理由を表示する |
-| `TransferCompleteScreen.tsx`、`.css` | 送金完了画面。相手・金額・メッセージ、口座が2つ以上ある側の口座、「ホームに戻る」ボタンを表示する |
+| `TransferCompleteScreen.tsx`、`.css` | 送金完了画面。完了した日時、相手・金額・メッセージ、口座が2つ以上ある側の口座、「ホームに戻る」ボタンを表示する |
 | `UserSelectScreen.tsx`、`.css` | 検証用のユーザー選択画面。全ユーザーを口座と残高付きで並べ、選んだユーザーを `App.tsx` に渡す |
 | `HistoryScreen.tsx`、`.css` | 履歴画面。種類と請求の状態の選択欄、履歴の一覧を表示する。選択を変えるたびに `api/history.ts` で履歴を取得し直す |
 | `ReceiveScreen.tsx`、`.css` | 請求の入力画面。受け取る口座、請求額、メッセージを入力する |
 | `RequestConfirmScreen.tsx`、`.css` | 請求内容の確認画面。スライドすると `api/billing.ts` の `createBilling` で API に請求を依頼する |
 | `RequestCompleteScreen.tsx`、`.css` | 請求完了画面 |
+| `BillingDetailScreen.tsx`、`.css` | 請求の詳細画面。請求の日時、請求した人、請求額、メッセージ、「支払う」ボタンを表示する |
+| `BillingPaymentScreen.tsx`、`.css` | 請求の支払い画面。自分の口座と残高、支払う相手、送金額、メッセージの入力欄、スライド式のボタンを表示し、`api/billing.ts` の `payBilling` で API に依頼する。入力欄の見た目は `TransferScreen.css` を使う |
 | `StatusScreen.tsx`、`.css` | 読み込み中の表示と、読み込みに失敗したときのエラー、「もう一度読み込む」ボタン、「ユーザーを選び直す」ボタンの表示 |
 
 ### frontend/src/components
@@ -140,9 +152,9 @@
 | ファイル | 内容 | 使っている画面 |
 |---|---|---|
 | `AccountSummary.tsx`、`.css` | 自分の名前・口座・残高のカード | 請求の入力画面、確認画面 |
-| `SlideButton.tsx`、`.css` | 右端までスライドすると実行するボタン | 請求の確認画面 |
+| `SlideButton.tsx`、`.css` | つまみを右端まで動かすと実行されるボタン。途中で離すと元の位置に戻る。`disabled` で無効にできる | 請求の確認画面、請求の支払い画面 |
 | `AmountInput.tsx` | 数字だけを入力できる金額欄 | 請求の入力画面 |
-| `ScreenHeader.tsx`、`.css` | 「< 戻る」ボタンとタイトルのヘッダー。見た目は `SendScreen.css` のヘッダーに揃えているため、どちらかを変える場合はもう一方も変える | 送金画面 |
+| `ScreenHeader.tsx`、`.css` | 「< 戻る」ボタンとタイトルのヘッダー。見た目は `SendScreen.css` のヘッダーに揃えているため、どちらかを変える場合はもう一方も変える | 送金画面、請求の詳細画面、請求の支払い画面 |
 | `RecipientCard.tsx`、`.css` | 送金相手のアイコンと名前を表示するカード。押したときの処理を渡すと、右端に矢印が付いた押せるカードになる | 送金画面、送金完了画面 |
 
 ### frontend/src/api
@@ -152,7 +164,7 @@ API サーバーとの通信を置いている。
 | ファイル | 内容 |
 |---|---|
 | `client.ts` | 通信の共通処理と、`fetchMe`（自分の情報）、`fetchRecipients`（送金相手の一覧）、`fetchUsers`（検証用の全ユーザーの一覧）。検証用に選んだユーザーの id を `X-User-Id` として付けて送る。API が失敗を返した場合や接続できなかった場合は、画面に表示する文言を持つ `ApiError` を投げる |
-| `billing.ts` | 請求の依頼 `createBilling` |
+| `billing.ts` | 請求の依頼 `createBilling`、自分宛ての請求の一覧の取得 `fetchBillings`、支払いの依頼 `payBilling` |
 | `transfer.ts` | 送金の依頼 `sendMoney`。メッセージが空欄の場合は null を送る |
 | `history.ts` | 履歴の取得 `fetchHistory`。種類と請求の状態を指定する |
 
@@ -163,6 +175,6 @@ API サーバーとの通信を置いている。
 | ファイル | 使っている場所 |
 |---|---|
 | `wallet.png` | ホームの「残高」の横 |
-| `arrow-right.png` | ホームの「送る」ボタン。「もらう」ボタンでは左右反転して使う |
-| `chevron-right.png` | 戻るボタン（反転）、履歴ボタン、送金相手のカードと一覧の右端 |
+| `arrow-right.png` | ホームの「送る」ボタン、スライド式ボタンのつまみ。「もらう」ボタンでは左右反転して使う |
+| `chevron-right.png` | 戻るボタン（反転）、履歴ボタン、請求の一覧の右端、送金相手のカードと一覧の右端 |
 | `approval.png` | 送金完了画面のチェックマーク |

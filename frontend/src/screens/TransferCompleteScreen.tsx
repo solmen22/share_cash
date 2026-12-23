@@ -1,6 +1,6 @@
 import type { Recipient } from '../types'
 import { RecipientCard } from '../components/RecipientCard'
-import { yen } from '../format'
+import { formatDateTime, yen } from '../format'
 import approval from '../assets/icons/approval.png'
 import './TransferCompleteScreen.css'
 
@@ -8,6 +8,7 @@ type Props = {
   recipient: Recipient
   amount: number
   message: string | null
+  completedAt: string
   // 口座が複数ある場合に、どの口座の間で送金したかを表示する。1つしかない場合は null
   fromAccountLabel: string | null
   toAccountLabel: string | null
@@ -18,6 +19,7 @@ export function TransferCompleteScreen({
   recipient,
   amount,
   message,
+  completedAt,
   fromAccountLabel,
   toAccountLabel,
   onHome,
@@ -26,6 +28,9 @@ export function TransferCompleteScreen({
     <main className="transfer-complete">
       <img className="transfer-complete-icon" src={approval} alt="" />
       <h1 className="transfer-complete-title">送金が完了しました</h1>
+      <time className="transfer-complete-date" dateTime={completedAt}>
+        {formatDateTime(completedAt)}
+      </time>
 
       <section className="transfer-complete-detail">
         <RecipientCard recipient={recipient} />

@@ -61,3 +61,15 @@ export type HistoryItem = {
   // transfer が請求への支払いの場合、その請求の id
   billingId: string | null
 }
+
+// 自分宛ての未払いの請求
+export type Billing = {
+  id: string
+  // 請求した人
+  requester: Omit<Recipient, 'accounts'>
+  // 支払ったお金が入る、請求した人の口座
+  toAccount: RecipientAccount
+  amount: number
+  message: string | null
+  createdAt: string
+}

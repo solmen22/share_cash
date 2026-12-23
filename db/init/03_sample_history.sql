@@ -39,3 +39,9 @@ UPDATE bank_account a
 SET balance = a.balance
   - COALESCE((SELECT sum(amount) FROM transaction_history t WHERE t.from_bank_account_number = a.account_number), 0)
   + COALESCE((SELECT sum(amount) FROM transaction_history t WHERE t.to_bank_account_number = a.account_number), 0);
+
+-- 「サンプル」さん宛ての未払いの請求。オニクさんとサカナさんが請求している（Tanaka さんの請求の一覧・支払い画面の確認用）
+-- テストでは、backend/tests/test_billings.py が同じ2件を入れて使う
+INSERT INTO billing_history (id, from_user_id, to_bank_account_number, amount, message, created_at) VALUES
+  ('00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000000', '2000001', 5000, '忘年会代です', '2026-12-22 00:05:00+09'),
+  ('00000000-0000-4000-9000-000000000002', '00000000-0000-4000-8000-000000000000', '2000002', 2000, NULL, '2026-12-20 18:30:00+09');

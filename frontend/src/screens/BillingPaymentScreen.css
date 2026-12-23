@@ -1,0 +1,109 @@
+.billing-payment {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+
+.billing-payment-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+  padding: 16px 20px 32px;
+}
+
+.billing-payment-account,
+.billing-payment-recipient {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.billing-payment-account {
+  padding: 14px 16px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+}
+
+.billing-payment-account > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.billing-payment img {
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.billing-payment-account > img,
+.billing-payment-recipient > img {
+  width: 52px;
+  height: 52px;
+}
+
+.billing-payment-name {
+  min-width: 0;
+  margin: 0;
+  color: var(--text-h);
+  font-size: 1.15rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.billing-payment-name small {
+  margin-left: 6px;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.billing-payment-number {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.billing-payment-balance {
+  margin: 4px 0 0;
+  font-size: 0.85rem;
+  text-align: right;
+}
+
+.billing-payment-balance span {
+  margin-left: 6px;
+  color: var(--text-h);
+  font-size: 1.3rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.billing-payment h2 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.billing-payment-amount {
+  margin: 0;
+  color: var(--text-h);
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.billing-payment-amount span {
+  margin-left: 4px;
+  font-size: 1.4rem;
+}
+
+.billing-payment-pay {
+  margin-top: auto;
+}
+
+.billing-payment-pay .transfer-error {
+  margin-bottom: 8px;
+  text-align: center;
+}

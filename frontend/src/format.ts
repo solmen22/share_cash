@@ -14,9 +14,10 @@ const dateTime = new Intl.DateTimeFormat('ja-JP', {
   day: '2-digit',
   hour: '2-digit',
   minute: '2-digit',
+  hourCycle: 'h23',
 })
 
-// 日時の表示。例：2026/12/01 12:30（日本時間）
-export function formatDateTime(iso: string): string {
-  return dateTime.format(new Date(iso))
+// 日時を日本時間で表示する。例：2026/12/22 00:05
+export function formatDateTime(isoString: string): string {
+  return dateTime.format(new Date(isoString))
 }
