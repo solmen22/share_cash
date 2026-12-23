@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Me, Recipient } from './types'
+import type { DevUser, Me, Recipient } from './types'
 import { ApiError, fetchMe, fetchRecipients } from './api/client'
 import type { SendMoneyResult } from './api/transfer'
 import { formatAccount } from './format'
@@ -9,6 +9,8 @@ import { TransferScreen } from './screens/TransferScreen'
 import { TransferCompleteScreen } from './screens/TransferCompleteScreen'
 import { StatusScreen } from './screens/StatusScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
+import { UserSelectScreen } from './screens/UserSelectScreen'
+import { loadDevUserId, saveDevUserId } from './devUser'
 
 type CompletedTransfer = {
   recipient: Recipient
@@ -17,6 +19,8 @@ type CompletedTransfer = {
 
 function App() {
   const [route, setRoute] = useState(window.location.hash)
+  // 検証用に選んだユーザーの id。選ぶまではユーザー選択画面を表示する
+  const [devUserId, setDevUserId] = useState<string | null>(loadDevUserId)
   const [me, setMe] = useState<Me | null>(null)
   const [recipients, setRecipients] = useState<Recipient[]>([])
   const [loadError, setLoadError] = useState('')
@@ -42,7 +46,8 @@ function App() {
   const [loadCount, setLoadCount] = useState(0)
 
   useEffect(() => {
-    // 画面を閉じた後や読み込み直した後に、古い通信の結果で上書きしないようにする
+    if (!devUserId) return
+    // 画面を閉じた後、読み込み直した後、ユーザーを切り替えた後に、古い通信の結果で上書きしないようにする
     let ignore = false
     Promise.all([fetchMe(), fetchRecipients()])
       .then(([nextMe, nextRecipients]) => {
@@ -58,8 +63,23 @@ function App() {
     return () => {
       ignore = true
     }
-  }, [loadCount, applyMe])
+  }, [loadCount, applyMe, devUserId])
 
+  // 検証用：操作するユーザーを切り替える。null ならユーザー選択画面に戻る
+  const switchUser = (user: DevUser | null) => {
+    saveDevUserId(user?.id ?? null)
+    setDevUserId(user?.id ?? null)
+    setMe(null)
+    setRecipients([])
+    setLoadError('')
+    setSelectedAccountNumber(null)
+    setCompletedTransfer(null)
+    window.location.hash = ''
+  }
+
+  if (!devUserId) {
+    return <UserSelectScreen onSelect={switchUser} />
+  }
   if (loadError) {
     return (
       <StatusScreen
@@ -68,6 +88,7 @@ function App() {
           setLoadError('')
           setLoadCount((n) => n + 1)
         }}
+        onChangeUser={() => switchUser(null)}
       />
     )
   }
@@ -144,6 +165,7 @@ function App() {
       onSend={() => { window.location.hash = 'send' }}
       onReceive={() => console.log('もらう')}
       onHistory={() => { window.location.hash = 'history' }}
+      onChangeUser={() => switchUser(null)}
     />
   )
 }

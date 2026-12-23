@@ -15,6 +15,9 @@ export type Me = {
   accounts: Account[]
 }
 
+// 検証用のユーザー選択画面に出すユーザー
+export type DevUser = Me
+
 // 送金相手の口座。残高は持たない
 export type RecipientAccount = Omit<Account, 'balance'>
 

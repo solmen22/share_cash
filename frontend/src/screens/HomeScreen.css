@@ -140,3 +140,17 @@
   color: var(--text);
   cursor: not-allowed;
 }
+
+/* 検証用のユーザー切り替えボタン。アプリの機能ではないため小さく右上に置く */
+.home-change-user {
+  align-self: flex-end;
+  margin-bottom: -16px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}

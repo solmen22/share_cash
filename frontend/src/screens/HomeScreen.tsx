@@ -13,11 +13,16 @@ type Props = {
   onSend: () => void
   onReceive: () => void
   onHistory: () => void
+  // 検証用：ユーザー選択画面に戻る
+  onChangeUser: () => void
 }
 
-export function HomeScreen({ me, account, onSelectAccount, onSend, onReceive, onHistory }: Props) {
+export function HomeScreen({ me, account, onSelectAccount, onSend, onReceive, onHistory, onChangeUser }: Props) {
   return (
     <main className="home">
+      <button type="button" className="home-change-user" onClick={onChangeUser}>
+        ユーザーを切り替える（検証用）
+      </button>
       <section className="home-user">
         <img className="home-user-icon" src={me.iconUrl} alt="" />
         <div className="home-user-text">

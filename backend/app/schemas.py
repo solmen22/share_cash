@@ -33,6 +33,15 @@ class Me(CamelModel):
     accounts: list[OwnAccount]
 
 
+class DevUser(CamelModel):
+    """検証用のユーザー選択画面に出すユーザー。口座と残高も返す"""
+
+    id: UUID
+    name: str
+    icon_url: str
+    accounts: list[OwnAccount]
+
+
 class RecipientAccount(CamelModel):
     """送金相手の口座。残高は返さない"""
 

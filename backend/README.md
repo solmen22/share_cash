@@ -45,7 +45,8 @@ macOS の場合は、1行目を `python3 -m venv .venv`、2行目を `source .ve
 | 項目 | 内容 |
 |---|---|
 | `DATABASE_URL` | PostgreSQL の接続先 |
-| `CURRENT_USER_ID` | 操作している自分として扱うユーザーの id。ログイン機能ができるまでの仮の仕組みで、初期設定は「サンプル」さん |
+| `CURRENT_USER_ID` | 操作している自分として扱うユーザーの id。ログイン機能ができるまでの仮の仕組みで、初期設定は「サンプル」さん。`X-User-Id` が付いていない要求に使う |
+| `ALLOW_USER_SWITCH` | 検証用のユーザー切り替え。`true`（省略時も `true`）の間は、要求に付いた `X-User-Id` のユーザーとして処理し、`GET /api/users` を使える。誰でも他人として操作できるため、開発と検証のとき以外は `false` にする |
 | `CORS_ORIGINS` | API を呼び出してよい画面のアドレス。初期設定は画面の開発用サーバー（http://localhost:5173） |
 
 ## API
@@ -58,6 +59,9 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 | `GET /api/recipients` | 自分以外で口座を持つユーザーと、その口座の一覧。残高は返さない |
 | `POST /api/transfers` | 送金する |
 | `GET /api/history` | 自分が関わる送金・受け取り・請求の履歴を新しい順に返す |
+| `GET /api/users` | 検証用。全ユーザーを口座と残高付きで返す。`ALLOW_USER_SWITCH=false` のときは 404 |
+
+どの API も、要求に `X-User-Id`（ユーザー id）が付いていて `ALLOW_USER_SWITCH` が `true` なら、そのユーザーとして処理する。付いていなければ `CURRENT_USER_ID` のユーザーとして処理する。`X-User-Id` がユーザー id の形式でない場合は 400、DB にいないユーザーの場合は `GET /api/me` が 404 を返す。
 
 ### 口座が複数ある場合の扱い
 
@@ -182,6 +186,14 @@ pytest
 - 種類と状態の絞り込み。`all` で状態を指定すると請求の行だけが絞り込まれること
 - 不正な絞り込みの値の拒否、ほかのユーザーどうしの履歴が含まれないこと、複数口座のときにどの口座を使ったかが返ること
 
+`tests/test_user_switch.py` で、検証用のユーザー切り替えについて次を確かめている。
+
+- `GET /api/users` が口座を持たないユーザーも含めて全員を返すこと
+- `X-User-Id` で、自分の情報、送金相手の一覧、送金の送金元、履歴が切り替わること。切り替えたユーザーでも他人の口座からは送金できないこと
+- 送金した側と受け取った側の履歴に、同じ送金がそれぞれ送金と受け取りとして出ること
+- 不正な形式の id は 400、DB にいないユーザーは 404 になること
+- `ALLOW_USER_SWITCH=false` のときは `X-User-Id` が無視され、`GET /api/users` が 404 になること
+
 ## ファイル構成
 
 | ファイル | 内容 |
@@ -190,16 +202,18 @@ pytest
 | `.env.example` | 設定の見本。`.env` にコピーして使う |
 | `app/main.py` | API サーバーの起動、画面からの通信の許可、送金の失敗時の応答の形式、各 API の登録 |
 | `app/config.py` | `.env` の設定の読み込み |
-| `app/db.py` | PostgreSQL への接続の貸し出しと、操作している自分の id の取得 |
+| `app/db.py` | PostgreSQL への接続の貸し出しと、操作している自分の id の取得（`X-User-Id` または `CURRENT_USER_ID`） |
 | `app/schemas.py` | API が受け取る JSON と返す JSON の形と条件 |
 | `app/routers/me.py` | `GET /api/me` |
 | `app/routers/recipients.py` | `GET /api/recipients` |
 | `app/routers/transfers.py` | `POST /api/transfers` |
+| `app/routers/users.py` | `GET /api/users`（検証用） |
 | `app/routers/history.py` | `GET /api/history`。取引履歴と請求履歴を4種類に分けてまとめる SQL を持つ |
 | `app/services/transfer.py` | 送金処理と、失敗の種類 |
 | `tests/conftest.py` | テスト用の DB の準備 |
 | `tests/test_api.py` | API、送金処理、請求履歴の制約のテスト |
 | `tests/test_history.py` | 履歴の API のテスト |
+| `tests/test_user_switch.py` | 検証用のユーザー切り替えのテスト |
 
 表の定義と初期データは、リポジトリ直下の `db/init` に置いている。
 
