@@ -49,11 +49,7 @@ class Recipient(CamelModel):
     accounts: list[RecipientAccount]
 
 
-class TransferRequest(CamelModel):
-    to_bank_account_number: AccountNumber
-    # 自分の口座が1つの場合は省略できる。複数ある場合は必須
-    from_bank_account_number: AccountNumber | None = None
-    amount: int = Field(strict=True, gt=0, le=AMOUNT_MAX)
+class MessageModel(CamelModel):
     message: str | None = Field(default=None, max_length=MESSAGE_MAX_LENGTH)
 
     @field_validator('message', mode='before')
@@ -61,6 +57,13 @@ class TransferRequest(CamelModel):
     def empty_message_to_none(cls, value: object) -> object:
         # 画面はメッセージが空欄のとき空文字を送るため、DB には NULL で保存する
         return None if value == '' else value
+
+
+class TransferRequest(MessageModel):
+    to_bank_account_number: AccountNumber
+    # 自分の口座が1つの場合は省略できる。複数ある場合は必須
+    from_bank_account_number: AccountNumber | None = None
+    amount: int = Field(strict=True, gt=0, le=AMOUNT_MAX)
 
 
 class TransferResponse(CamelModel):
@@ -72,6 +75,29 @@ class TransferResponse(CamelModel):
     completed_at: datetime
     # 送金後の送金元口座の残高
     from_balance: int
+
+
+class BillingRequester(CamelModel):
+    id: UUID
+    name: str
+    icon_url: str
+
+
+class Billing(CamelModel):
+    """自分宛ての未払いの請求"""
+
+    id: UUID
+    # 請求した人。もらう口座の持ち主
+    requester: BillingRequester
+    to_account: RecipientAccount
+    amount: int
+    message: str | None
+    created_at: datetime
+
+
+class BillingPaymentRequest(MessageModel):
+    # 自分の口座が1つの場合は省略できる。複数ある場合は必須
+    from_bank_account_number: AccountNumber | None = None
 
 
 class ErrorDetail(CamelModel):

@@ -256,7 +256,7 @@ def test_billing_can_be_created_unpaid_and_linked_to_a_transaction(client, db):
     db.execute(
         'UPDATE billing_history SET transaction_history_id = %s WHERE id = %s', (paid['id'], bill['id'])
     )
-    row = db.execute('SELECT transaction_history_id FROM billing_history').fetchone()
+    row = db.execute('SELECT transaction_history_id FROM billing_history WHERE id = %s', (bill['id'],)).fetchone()
     assert str(row['transaction_history_id']) == paid['id']
 
 
@@ -268,9 +268,10 @@ def test_one_transaction_cannot_pay_two_billings(client, db):
 
 
 def test_several_unpaid_billings_are_allowed(db):
+    # 初期データの2件に加えて2件作る
     insert_billing(db)
     insert_billing(db)
-    assert db.execute('SELECT count(*) AS n FROM billing_history').fetchone()['n'] == 2
+    assert db.execute('SELECT count(*) AS n FROM billing_history').fetchone()['n'] == 4
 
 
 @pytest.mark.parametrize(
