@@ -17,17 +17,18 @@ type Props = {
   // 送金元の口座の初期値。ホーム画面で表示していた口座
   initialFromAccountNumber: string
   recipient: Recipient
+  resend?: { toAccountNumber: string; amount: number }
   onBack: () => void
   onComplete: (result: SendMoneyResult) => void
 }
 
-export function TransferScreen({ accounts, initialFromAccountNumber, recipient, onBack, onComplete }: Props) {
+export function TransferScreen({ accounts, initialFromAccountNumber, recipient, resend, onBack, onComplete }: Props) {
   const [fromAccountNumber, setFromAccountNumber] = useState(initialFromAccountNumber)
-  // 相手の口座が1つならその口座に決める。2つ以上なら誤送金を避けるため、選ぶまで空にする
+  // 履歴からは前回の口座に固定する。通常送金で候補が複数ある場合は選ぶまで空にする
   const [toAccountNumber, setToAccountNumber] = useState(
-    recipient.accounts.length === 1 ? recipient.accounts[0].accountNumber : '',
+    resend?.toAccountNumber ?? (recipient.accounts.length === 1 ? recipient.accounts[0].accountNumber : ''),
   )
-  const [amountDigits, setAmountDigits] = useState('')
+  const [amountDigits, setAmountDigits] = useState(resend ? String(resend.amount) : '')
   const [message, setMessage] = useState('')
   // 画面が描き直される前に2回目の操作が来ても二重に送金しないよう、ref でも送信中を持つ
   const sendingRef = useRef(false)
@@ -67,13 +68,14 @@ export function TransferScreen({ accounts, initialFromAccountNumber, recipient, 
 
       {/* Enter キーでは送金せず、スライドしたときだけ送金する */}
       <form className="transfer-form" onSubmit={(e) => e.preventDefault()}>
-        <RecipientCard recipient={recipient} onClick={onBack} />
+        <RecipientCard recipient={recipient} onClick={resend ? undefined : onBack} />
 
         {recipient.accounts.length > 1 && (
           <div className="transfer-field">
             <label htmlFor="transfer-to-account">送金先の口座</label>
             <select
               id="transfer-to-account"
+              disabled={!!resend}
               value={toAccountNumber}
               onChange={(e) => {
                 setToAccountNumber(e.target.value)

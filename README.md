@@ -93,7 +93,7 @@
 | `README.md` | このファイル |
 | `.vscode/extensions.json` | VS Code でリポジトリを開いたときに、Oxc 拡張機能（oxlint のエディタ用拡張）を入れるよう案内する設定 |
 | `compose.yaml` | 開発用の PostgreSQL を Docker Compose で起動する設定 |
-| `db/init/` | 表の定義（`01_schema.sql`）、初期データ（`02_seed.sql`）、履歴の確認用データ（`03_sample_history.sql`）、未払い通知の確認用データ（`04_sample_reminders.sql`） |
+| `db/init/` | 表の定義（`01_schema.sql`）、初期データ（`02_seed.sql`）、履歴の確認用データ（`03_sample_history.sql`）、未払い通知の確認用データ（`04_sample_reminders.sql`）、複数の口座を持つユーザーの確認用データ（`05_multi_account_users.sql`） |
 | `backend/` | API サーバー。ファイルの説明は `backend/README.md` に記載した |
 
 ### frontend
