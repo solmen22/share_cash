@@ -36,6 +36,8 @@ function App() {
   const [me, setMe] = useState<Me | null>(null)
   const [recipients, setRecipients] = useState<Recipient[]>([])
   const [billings, setBillings] = useState<Billing[]>([])
+  // 確認は今回の起動中だけ有効。再読み込みやユーザー切り替えで再度通知する
+  const [reminderAcknowledged, setReminderAcknowledged] = useState(false)
   const [loadError, setLoadError] = useState('')
   // ホーム画面で表示している自分の口座。送金元の初期値にも使う
   const [selectedAccountNumber, setSelectedAccountNumber] = useState<string | null>(null)
@@ -92,6 +94,7 @@ function App() {
     setRecipients([])
     // 前のユーザー宛ての請求を引き継がない
     setBillings([])
+    setReminderAcknowledged(false)
     setLoadError('')
     setSelectedAccountNumber(null)
     setCompletedTransfer(null)
@@ -258,6 +261,8 @@ function App() {
     )
   }
 
+  // API の新しい順をホームの通常一覧では保ち、通知用の配列だけ古い順にする
+  const reminders = reminderAcknowledged ? [] : billings.filter((b) => b.elapsedDays >= 7).reverse()
   const payingBilling = billings.find(({ id }) => route === `#billing/${id}/pay`)
   if (selectedAccount && payingBilling) {
     const { id, requester, toAccount } = payingBilling
@@ -267,7 +272,7 @@ function App() {
         me={me}
         initialFromAccountNumber={selectedAccount.accountNumber}
         billing={payingBilling}
-        onBack={() => { window.location.hash = `billing/${id}` }}
+        onBack={() => { window.location.hash = reminders.includes(payingBilling) ? '' : `billing/${id}` }}
         onComplete={(result) => {
           setBillings((current) => current.filter((b) => b.id !== id))
           completeTransfer(
@@ -295,6 +300,9 @@ function App() {
       me={me}
       account={selectedAccount}
       billings={billings}
+      reminders={reminders}
+      onAcknowledge={() => setReminderAcknowledged(true)}
+      onPayBilling={({ id }) => { window.location.hash = `billing/${id}/pay` }}
       onSelectAccount={setSelectedAccountNumber}
       onSend={() => { window.location.hash = 'send' }}
       onReceive={() => { window.location.hash = 'receive' }}

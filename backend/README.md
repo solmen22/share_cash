@@ -12,7 +12,13 @@ Docker Desktop を起動した状態で、リポジトリ直下で次を実行�
 docker compose up -d
 ```
 
-初回起動時に `db/init` の SQL が実行され、表の定義と初期データが入る。データはボリューム `share_cash_db-data` に保存される。2回目以降の起動では SQL は実行されず、前回までのデータが残る。そのため、`db/init` の SQL を変更した場合は、下の表の手順で DB を初期データの状態に戻す必要がある。
+初回起動時に `db/init` の SQL が実行され、表の定義と初期データが入る。データはボリューム `share_cash_db-data` に保存される。2回目以降の起動では SQL は実行されず、前回までのデータが残る。
+
+既存の開発用 DB に未払い通知の確認用ユーザー「1週間以上前の未払い請求」さんを追加する場合は、次を実行する。再実行しても支払い状況や残高はリセットされない。
+
+```
+docker compose exec db psql -U share_cash -d share_cash -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/04_sample_reminders.sql
+```
 
 | 操作 | コマンド |
 |---|---|
@@ -61,7 +67,7 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 | `GET /api/history` | 自分が関わる送金・受け取り・請求の履歴を新しい順に返す |
 | `GET /api/users` | 検証用。全ユーザーを口座と残高付きで返す。`ALLOW_USER_SWITCH=false` のときは 404 |
 | `POST /api/billings` | 請求する。残高は動かさない |
-| `GET /api/billings` | 自分宛ての未払いの請求の一覧。新しい順に、請求した人、もらう口座、金額、メッセージ、請求の日時を返す |
+| `GET /api/billings` | 自分宛ての未払いの請求の一覧。新しい順に、請求した人、もらう口座、金額、メッセージ、請求の日時、経過日数（`elapsedDays`、DBの時刻で満24時間ごとに1日）を返す |
 | `POST /api/billings/<請求の id>/payment` | 請求を支払う |
 
 どの API も、要求に `X-User-Id`（ユーザー id）が付いていて `ALLOW_USER_SWITCH` が `true` なら、そのユーザーとして処理する。付いていなければ `CURRENT_USER_ID` のユーザーとして処理する。`X-User-Id` がユーザー id の形式でない場合は 400、DB にいないユーザーの場合は `GET /api/me` が 404 を返す。

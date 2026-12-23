@@ -72,4 +72,5 @@ export type Billing = {
   amount: number
   message: string | null
   createdAt: string
+  elapsedDays: number
 }

@@ -71,6 +71,19 @@ def test_billings_are_listed_newest_first(client):
     assert billings[1]['message'] is None
 
 
+def test_elapsed_days_count_full_24_hour_periods(client, db):
+    db.execute(
+        """
+        UPDATE billing_history SET created_at = now() - CASE
+            WHEN id = %s THEN interval '167 hours 59 minutes'
+            ELSE interval '168 hours'
+        END
+        """,
+        (ONIKU_BILLING,),
+    )
+    assert [b['elapsedDays'] for b in client.get('/api/billings').json()] == [6, 7]
+
+
 def test_billings_exclude_requests_to_other_people(client, db):
     insert_billing(db, from_user_id=ONIKU_ID, to_account=MY_ACCOUNT)
     assert len(client.get('/api/billings').json()) == 2

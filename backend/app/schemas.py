@@ -102,6 +102,7 @@ class Billing(CamelModel):
     amount: int
     message: str | None
     created_at: datetime
+    elapsed_days: int
 
 
 class BillingPaymentRequest(MessageModel):

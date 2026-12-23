@@ -20,6 +20,7 @@
 
 .home-user-name {
   margin: 0;
+  text-wrap: balance;
   font-size: 1.4rem;
   font-weight: 700;
   color: var(--text-h);

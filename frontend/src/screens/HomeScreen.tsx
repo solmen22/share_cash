@@ -1,5 +1,6 @@
 import type { Account, Billing, Me } from '../types'
 import { formatAccount, yen } from '../format'
+import { BillingReminder } from '../components/BillingReminder'
 import arrowRight from '../assets/icons/arrow-right.png'
 import chevronRight from '../assets/icons/chevron-right.png'
 import wallet from '../assets/icons/wallet.png'
@@ -11,6 +12,9 @@ type Props = {
   account: Account | null
   // 自分宛ての未払いの請求
   billings: Billing[]
+  reminders: Billing[]
+  onAcknowledge: () => void
+  onPayBilling: (billing: Billing) => void
   onSelectAccount: (accountNumber: string) => void
   onSend: () => void
   onReceive: () => void
@@ -24,6 +28,9 @@ export function HomeScreen({
   me,
   account,
   billings,
+  reminders,
+  onAcknowledge,
+  onPayBilling,
   onSelectAccount,
   onSend,
   onReceive,
@@ -33,6 +40,9 @@ export function HomeScreen({
 }: Props) {
   return (
     <main className="home">
+      {reminders.length > 0 && (
+        <BillingReminder billings={reminders} onAcknowledge={onAcknowledge} onPay={onPayBilling} />
+      )}
       <button type="button" className="home-change-user" onClick={onChangeUser}>
         ユーザーを切り替える（検証用）
       </button>
