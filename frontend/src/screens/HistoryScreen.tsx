@@ -64,7 +64,7 @@ export function HistoryScreen({ myName, hasMultipleAccounts, onBack, onResend }:
 
   return (
     <main className="history">
-      <ScreenHeader title="履歴" onBack={onBack} />
+      <ScreenHeader title="取引履歴" onBack={onBack} />
 
       <section className="history-filters">
         <FilterGroup

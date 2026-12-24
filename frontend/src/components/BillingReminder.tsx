@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { Billing } from '../types'
 import { formatDateTime, yen } from '../format'
-import chevronRight from '../assets/icons/chevron-right.png'
 import './BillingReminder.css'
 
 type Props = {
@@ -43,7 +42,7 @@ export function BillingReminder({ billings, onAcknowledge, onPay }: Props) {
                 {yen.format(billing.amount)}円
                 <small>{billing.elapsedDays}日経過</small>
               </span>
-              <img className="reminder-chevron" src={chevronRight} alt="" />
+              <span className="chevron" aria-hidden="true" />
             </button>
           </li>
         ))}

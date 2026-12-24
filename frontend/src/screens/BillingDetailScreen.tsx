@@ -74,7 +74,7 @@ export function BillingDetailScreen({ billing, onBack, onPay, onDenied }: Props)
           </button>
           <button
             type="button"
-            className="primary-button billing-detail-deny"
+            className="secondary-button billing-detail-deny"
             aria-haspopup="dialog"
             onClick={() => {
               setError('')

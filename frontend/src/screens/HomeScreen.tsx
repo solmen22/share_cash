@@ -1,8 +1,7 @@
 import type { Account, Billing, Me } from '../types'
 import { formatAccount, yen } from '../format'
 import { BillingReminder } from '../components/BillingReminder'
-import arrowRight from '../assets/icons/arrow-right.png'
-import chevronRight from '../assets/icons/chevron-right.png'
+import { BrandHeader } from '../components/ScreenHeader'
 import wallet from '../assets/icons/wallet.png'
 import './HomeScreen.css'
 
@@ -42,9 +41,7 @@ export function HomeScreen({
       {reminders.length > 0 && (
         <BillingReminder billings={reminders} onAcknowledge={onAcknowledge} onPay={onPayBilling} />
       )}
-      <button type="button" className="home-logout" onClick={onLogout}>
-        ログアウト
-      </button>
+      <BrandHeader />
       <section className="home-user">
         <img className="home-user-icon" src={me.iconUrl} alt="" />
         <div className="home-user-text">
@@ -67,37 +64,47 @@ export function HomeScreen({
             <p className="home-user-account">{account ? formatAccount(account) : '口座がありません'}</p>
           )}
         </div>
+        <button type="button" className="home-logout" onClick={onLogout}>
+          <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M10 3H4v18h6M10 12h11m-4-4 4 4-4 4" />
+          </svg>
+          ログアウト
+        </button>
       </section>
 
       <section className="home-balance" aria-label="残高">
-        <p className="home-balance-amount">
-          {account ? yen.format(account.balance) : '-'}
-          <span className="home-balance-unit">円</span>
-        </p>
         <p className="home-balance-label">
           <img src={wallet} alt="" />
           残高
+        </p>
+        <p className="home-balance-amount">
+          {account ? yen.format(account.balance) : '-'}
+          <span className="home-balance-unit">円</span>
         </p>
       </section>
 
       <section className="home-actions">
         <button type="button" className="home-round-button" onClick={onSend} disabled={!account}>
-          <img src={arrowRight} alt="" />
+          <ActionArrow />
           送る
         </button>
         <button type="button" className="home-round-button" onClick={onReceive} disabled={!account}>
-          <img className="home-icon-flip" src={arrowRight} alt="" />
+          <ActionArrow reversed />
           もらう
         </button>
       </section>
 
-      <button type="button" className="home-history-button" onClick={onHistory}>
-        履歴
-        <img src={chevronRight} alt="" />
+      <button type="button" className="secondary-button home-history-button" onClick={onHistory}>
+        取引履歴
+        <span className="chevron" aria-hidden="true" />
       </button>
 
       <section className="home-billings" aria-labelledby="home-billings-title">
-        <h2 id="home-billings-title">請求</h2>
+        <h2 id="home-billings-title">
+          請求
+          {billings.length > 0 && <span>{billings.length}件</span>}
+        </h2>
         {billings.length > 0 ? (
           <ul>
             {billings.map((billing) => (
@@ -113,7 +120,7 @@ export function HomeScreen({
                     <small>さんから</small>
                   </span>
                   <span className="home-billing-amount">{yen.format(billing.amount)}円</span>
-                  <img className="home-billing-chevron" src={chevronRight} alt="" />
+                  <span className="chevron" aria-hidden="true" />
                 </button>
               </li>
             ))}
@@ -123,5 +130,14 @@ export function HomeScreen({
         )}
       </section>
     </main>
+  )
+}
+
+function ActionArrow({ reversed = false }: { reversed?: boolean }) {
+  return (
+    <svg aria-hidden="true" width="38" height="30" viewBox="0 0 38 30" fill="none"
+      stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d={reversed ? 'M34 15H4L15 4M4 15l11 11' : 'M4 15h30L23 4m11 11L23 26'} />
+    </svg>
   )
 }

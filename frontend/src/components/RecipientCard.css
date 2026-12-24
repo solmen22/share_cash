@@ -15,6 +15,26 @@ button.recipient-card {
   cursor: pointer;
 }
 
+button.recipient-card[aria-pressed='true'] {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+}
+
+button.recipient-card:is(:hover, :active, :focus-visible) {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  border-color: var(--accent);
+  box-shadow: 0 3px 10px rgb(170 0 25 / 10%);
+}
+
+.recipient-card-account {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--text);
+}
+
 .recipient-card-icon {
   width: 40px;
   height: 40px;
@@ -28,15 +48,10 @@ button.recipient-card {
   overflow-wrap: anywhere;
 }
 
-/* 送金先一覧と同じく「さん」を小さく灰色で表示する */
 .recipient-card-name small {
   margin-left: 6px;
   font-size: 0.85rem;
   font-weight: 400;
   color: var(--text);
   white-space: nowrap;
-}
-
-.recipient-card-chevron {
-  width: 8px;
 }

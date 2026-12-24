@@ -1,5 +1,6 @@
 import type { Recipient } from '../types'
-import chevron from '../assets/icons/chevron-right.png'
+import { ScreenHeader } from '../components/ScreenHeader'
+import { RecipientCard } from '../components/RecipientCard'
 import './SendScreen.css'
 
 type Props = {
@@ -19,26 +20,15 @@ export function SendScreen({
 }: Props) {
   return (
     <main className="send">
-      <header className="send-header">
-        <button type="button" className="send-back-button" onClick={onBack}>
-          <img src={chevron} alt="" />
-          戻る
-        </button>
-        <h1>{title}</h1>
-      </header>
+      <ScreenHeader title={title} onBack={onBack} />
       <ul className="send-list" aria-label={title}>
         {recipients.map((recipient) => (
           <li key={recipient.id}>
-            <button
-              type="button"
-              className={`send-recipient ${recipient.id === selectedRecipientId ? 'is-selected' : ''}`}
-              aria-pressed={selectedRecipientId ? recipient.id === selectedRecipientId : undefined}
+            <RecipientCard
+              recipient={recipient}
+              selected={selectedRecipientId ? recipient.id === selectedRecipientId : undefined}
               onClick={() => onSelect(recipient)}
-            >
-              <img className="send-avatar" src={recipient.iconUrl} alt="" />
-              <span>{recipient.name}<small>さん</small></span>
-              <img className="send-chevron" src={chevron} alt="" />
-            </button>
+            />
           </li>
         ))}
       </ul>

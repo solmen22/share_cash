@@ -87,11 +87,14 @@
 
 .billing-detail-deny {
   background: var(--accent-bg);
-  color: #155c69;
+  color: var(--accent-dark);
+  border-color: var(--accent-soft);
 }
 
-.billing-detail-deny:is(:hover, :active, :focus-visible) {
-  background: #c4e2e7;
+.billing-detail-deny:enabled:is(:hover, :focus-visible, :active) {
+  background: var(--accent-dark);
+  border-color: var(--accent-dark);
+  box-shadow: 0 4px 12px rgb(160 0 24 / 18%);
 }
 
 html:has(.billing-denial[open]) {
@@ -155,11 +158,6 @@ html:has(.billing-denial[open]) {
 .billing-denial-error {
   margin: 0;
   color: var(--error);
-}
-
-.billing-denial .slide-button {
-  --accent: var(--error);
-  --accent-bg: #fdecea;
 }
 
 .billing-denial .slide-button-label {

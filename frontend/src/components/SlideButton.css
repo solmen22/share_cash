@@ -5,6 +5,7 @@
   height: 64px;
   border-radius: 999px;
   background: var(--accent-bg);
+  transition: var(--feedback);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -47,7 +48,16 @@
   /* 横に動かしている間に、画面のスクロールやブラウザの戻る操作が始まらないようにする */
   touch-action: none;
   -webkit-touch-callout: none;
-  transition: transform 0.2s ease-out;
+  transition: transform 0.2s ease-out, var(--feedback);
+}
+
+.slide-button:has(.slide-button-thumb:enabled:is(:hover, :focus-visible, :active)) {
+  background: var(--accent-soft);
+}
+
+.slide-button-thumb:enabled:is(:hover, :focus-visible, :active) {
+  background: var(--accent-dark);
+  box-shadow: 0 0 0 4px rgb(175 0 30 / 15%);
 }
 
 .slide-button.is-dragging .slide-button-thumb {

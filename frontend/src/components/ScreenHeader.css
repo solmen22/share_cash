@@ -1,10 +1,26 @@
-/* 送金先一覧（SendScreen.css の .send-header）と同じ見た目にしている */
+.brand-header,
+.screen-header {
+  min-height: 64px;
+  background: var(--header-bg);
+  color: #fff;
+}
+
+.brand-header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.32rem;
+  font-weight: 750;
+  letter-spacing: 0.025em;
+}
+
 .screen-header {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(70px, 1fr) auto minmax(70px, 1fr);
   align-items: center;
   padding: 10px 12px;
-  border-bottom: 1px solid var(--border);
+  text-align: center;
 }
 
 .screen-header-back {
@@ -17,22 +33,23 @@
   padding: 0 8px;
   border: 0;
   background: transparent;
-  color: var(--accent);
+  color: inherit;
+  border-radius: 10px;
   font-weight: 600;
   cursor: pointer;
 }
 
-.screen-header-back img {
-  width: 8px;
-  transform: rotate(180deg);
+.screen-header-back .chevron {
+  color: inherit;
+  transform: rotate(-135deg);
 }
 
 .screen-header-back:is(:hover, :active, :focus-visible) {
-  background: var(--accent-bg);
+  background: rgb(75 0 12 / 40%);
 }
 
 .screen-header-back:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid white;
   outline-offset: -2px;
 }
 
@@ -40,5 +57,6 @@
   grid-column: 2;
   margin: 0;
   font-size: 1.15rem;
-  color: var(--text-h);
+  color: inherit;
+  text-wrap: balance;
 }

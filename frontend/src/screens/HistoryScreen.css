@@ -45,6 +45,17 @@
   color: #fff;
 }
 
+.history-filter-option[aria-pressed='false']:is(:hover, :active, :focus-visible) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-dark);
+}
+
+.history-filter-option[aria-pressed='true']:is(:hover, :active, :focus-visible) {
+  background: var(--accent-dark);
+  border-color: var(--accent-dark);
+}
+
 .history-list ul {
   margin: 0;
   padding: 0;
@@ -135,8 +146,8 @@
 }
 
 .history-tag.is-pending {
-  background: #fdecea;
-  color: var(--error);
+  background: #fff1d6;
+  color: #884600;
 }
 
 .history-tag.is-denied {

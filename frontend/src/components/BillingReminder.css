@@ -112,8 +112,3 @@ html:has(.billing-reminder[open]) {
   color: var(--error);
   font-size: 0.85rem;
 }
-
-.reminder-chevron {
-  width: 8px;
-  opacity: 0.5;
-}

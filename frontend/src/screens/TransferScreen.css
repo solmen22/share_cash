@@ -71,12 +71,21 @@
 }
 
 .transfer-field select {
+  min-width: 0;
+  max-width: 100%;
   padding: 12px 16px;
   border: 2px solid var(--border);
   border-radius: 12px;
   background: var(--bg);
   color: var(--text-h);
   font: inherit;
+}
+
+@media (max-width: 375px) {
+  .transfer-field select {
+    padding-inline: 8px;
+    font-size: 0.875rem;
+  }
 }
 
 .transfer-field select:focus {

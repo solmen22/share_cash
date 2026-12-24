@@ -11,6 +11,17 @@
   font-size: 0.85rem;
 }
 
+@media (max-width: 389px) {
+  .user-select .screen-header {
+    grid-template-columns: 64px 1fr 64px;
+    padding-inline: 8px;
+  }
+
+  .user-select .screen-header-title {
+    font-size: min(4.4vw, 1rem);
+  }
+}
+
 .user-select-error {
   margin: 0;
   padding: 12px 20px;
@@ -41,7 +52,6 @@
   border-bottom: 1px solid var(--border);
 }
 
-/* 送金先一覧（SendScreen.css）の行と同じ見た目にしている */
 .user-select-item {
   display: flex;
   align-items: center;
@@ -56,8 +66,14 @@
   cursor: pointer;
 }
 
-.user-select-item:is(:hover, :active, :focus-visible) {
+.user-select-item:enabled:is(:hover, :active, :focus-visible) {
   background: var(--accent-bg);
+  color: var(--accent-dark);
+  box-shadow: inset 4px 0 var(--accent);
+}
+
+.user-select-item:disabled {
+  cursor: wait;
 }
 
 .user-select-item:focus-visible {

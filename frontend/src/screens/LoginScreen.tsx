@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError, fetchUsers } from '../api/client'
 import { login } from '../api/auth'
+import { BrandHeader } from '../components/ScreenHeader'
 import './LoginScreen.css'
 
 type Props = {
@@ -45,11 +46,10 @@ export function LoginScreen({ onLoggedIn, onDevLogin }: Props) {
 
   return (
     <main className="login">
-      <header className="login-header">
-        <h1>ログイン</h1>
-      </header>
+      <BrandHeader />
 
       <form className="login-form" onSubmit={handleSubmit}>
+        <h1>ログイン</h1>
         <div className="login-field">
           <label htmlFor="login-id">ログイン ID</label>
           <input
