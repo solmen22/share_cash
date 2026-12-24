@@ -15,4 +15,9 @@ INSERT INTO bank_account (account_number, user_id, branch_name, branch_code, bal
   ('3000003', '00000000-0000-4000-8000-000000000020', '西支店', '102', 0)
 ON CONFLICT (account_number) DO NOTHING;
 
+-- ログイン ID は mori_yamato、パスワードは開発用の password（02_seed.sql と同じハッシュ）
+INSERT INTO user_credentials (user_id, login_id, password_hash)
+VALUES ('00000000-0000-4000-8000-000000000020', 'mori_yamato', '$argon2id$v=19$m=65536,t=3,p=4$9y+zc0hIzOluM5TQRU2bYA$G1syCLau/DTuKKplE1OGltg0MQMsqsjr7DxcSlWoqcQ')
+ON CONFLICT (user_id) DO NOTHING;
+
 COMMIT;

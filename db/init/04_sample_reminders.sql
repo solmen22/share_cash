@@ -9,6 +9,11 @@ INSERT INTO bank_account (account_number, user_id, branch_name, branch_code, bal
 VALUES ('2000019', '00000000-0000-4000-8000-000000000019', '本店', '001', 10000)
 ON CONFLICT (account_number) DO NOTHING;
 
+-- ログイン ID は reminder、パスワードは開発用の password（02_seed.sql と同じハッシュ）
+INSERT INTO user_credentials (user_id, login_id, password_hash)
+VALUES ('00000000-0000-4000-8000-000000000019', 'reminder', '$argon2id$v=19$m=65536,t=3,p=4$9y+zc0hIzOluM5TQRU2bYA$G1syCLau/DTuKKplE1OGltg0MQMsqsjr7DxcSlWoqcQ')
+ON CONFLICT (user_id) DO NOTHING;
+
 -- 先頭6件が通知対象。最後の1件は通常の一覧にだけ出ることを確認する。
 INSERT INTO billing_history (id, from_user_id, to_bank_account_number, amount, message, created_at)
 SELECT id::uuid, '00000000-0000-4000-8000-000000000019', account, amount, message, now() - days * interval '24 hours'

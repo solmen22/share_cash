@@ -1,5 +1,4 @@
 import type { DevUser, Me, Recipient } from '../types'
-import { loadDevUserId } from '../devUser'
 
 export class ApiError extends Error {
   readonly status: number
@@ -31,17 +30,22 @@ function errorFrom(status: number, body: ErrorBody | null): ApiError {
   return new ApiError('エラーが発生しました。時間をおいてもう一度お試しください', status)
 }
 
-// /api 以下を呼び出す。開発中は Vite が API サーバー（http://localhost:8000）に転送する
+// ログインしていない、またはログアウトなどでセッションが消えたことを API が返したときの処理。App が登録する
+let unauthorizedHandler: (() => void) | null = null
+
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler
+}
+
+// /api 以下を呼び出す。開発中は Vite が API サーバー（http://localhost:8000）に転送する。
+// 画面と API が同じアドレスに見えるため、ログインの Cookie はブラウザが自動で付けて送る
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    // 検証用のユーザー切り替え：選んだユーザーの id を付けて、そのユーザーとして API を呼び出す
-    const userId = loadDevUserId()
     response = await fetch(`/api${path}`, {
       ...init,
       headers: {
         'Content-Type': 'application/json',
-        ...(userId ? { 'X-User-Id': userId } : {}),
         ...init?.headers,
       },
     })
@@ -49,8 +53,13 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError('サーバーに接続できませんでした', 0)
   }
 
+  // 成功時に本文を返さない API（ログインなど）は null になる
   const body = await response.json().catch(() => null)
-  if (!response.ok) throw errorFrom(response.status, body)
+  if (!response.ok) {
+    // ログイン ID やパスワードの誤りはログイン画面で表示するため、ログイン画面へ移る処理の対象にしない
+    if (response.status === 401 && path !== '/login') unauthorizedHandler?.()
+    throw errorFrom(response.status, body)
+  }
   return body as T
 }
 
@@ -62,7 +71,7 @@ export function fetchRecipients(): Promise<Recipient[]> {
   return request<Recipient[]>('/recipients')
 }
 
-// 検証用のユーザー選択画面に出す全ユーザー
+// 検証用の簡易ログインの画面に出す全ユーザー。簡易ログインが無効な場合は 404 を返す
 export function fetchUsers(): Promise<DevUser[]> {
   return request<DevUser[]>('/users')
 }

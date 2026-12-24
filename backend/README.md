@@ -52,14 +52,17 @@ macOS の場合は、1行目を `python3 -m venv .venv`、2行目を `source .ve
 
 2回目以降は、2行目と5行目だけを実行する。http://localhost:8000/docs を開くと、API の一覧をブラウザから試せる。
 
+ログイン機能の追加で、`requirements.txt` に `argon2-cffi`（パスワードのハッシュを作る部品）を加え、`db/init` に表を追加した。それより前に環境を作っていた場合は、`pip install -r requirements.txt` をもう一度実行し、「PostgreSQL」の表の「初期データの状態に戻す」の手順で DB を作り直す。`.env` の `CURRENT_USER_ID` は使わなくなったため、消してよい。
+
 ## 設定（.env）
 
 | 項目 | 内容 |
 |---|---|
 | `DATABASE_URL` | PostgreSQL の接続先 |
-| `CURRENT_USER_ID` | 操作している自分として扱うユーザーの id。ログイン機能ができるまでの仮の仕組みで、初期設定は「サンプル」さん。`X-User-Id` が付いていない要求に使う |
-| `ALLOW_USER_SWITCH` | 検証用のユーザー切り替え。`true`（省略時も `true`）の間は、要求に付いた `X-User-Id` のユーザーとして処理し、`GET /api/users` を使える。誰でも他人として操作できるため、開発と検証のとき以外は `false` にする |
-| `CORS_ORIGINS` | API を呼び出してよい画面のアドレス。初期設定は画面の開発用サーバー（http://localhost:5173） |
+| `ALLOW_USER_SWITCH` | 検証用の簡易ログイン。`true`（省略時も `true`）の間は、`POST /api/dev/login` でパスワードなしにログインでき、`GET /api/users` を使える。誰でも他人としてログインできるため、本番では必ず `false` にする |
+| `CORS_ORIGINS` | API を呼び出してよい画面のアドレス。初期設定は画面の開発用サーバー（http://localhost:5173）。送金などの要求の Origin の確認にも使う |
+| `COOKIE_SECURE` | `true` にすると、ログインの Cookie を HTTPS の通信でだけ送る。初期設定は `false`。本番で HTTPS を使う場合は `true` にする |
+| `SESSION_COOKIE_NAME` | ログインの Cookie の名前。初期設定は `share_cash_session` |
 
 ## API
 
@@ -67,16 +70,50 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 
 | API | 内容 |
 |---|---|
+| `POST /api/login` | ログイン ID（`loginId`）とパスワード（`password`）でログインする。成功すると 204 とログインの Cookie を返す |
+| `POST /api/dev/login` | 検証用の簡易ログイン。ユーザーの id（`userId`）だけでログインする。成功時の応答は `POST /api/login` と同じ。`ALLOW_USER_SWITCH=false` のときは 404 |
+| `POST /api/logout` | ログアウトする。ログインしていなくても 204 を返す |
 | `GET /api/me` | 自分の名前・アイコンと、口座の一覧（口座番号、支店名、支店番号、残高） |
 | `GET /api/recipients` | 自分以外で口座を持つユーザーと、その口座の一覧。残高は返さない |
 | `POST /api/transfers` | 送金する |
 | `GET /api/history` | 自分が関わる送金・受け取り・請求の履歴を新しい順に返す |
 | `GET /api/users` | 検証用。全ユーザーを口座と残高付きで返す。`ALLOW_USER_SWITCH=false` のときは 404 |
+| `POST /api/payment-links` | 請求リンクを発行する（`toBankAccountNumber`、`amount`、`message`） |
+| `GET /api/payment-links/{id}` | 請求リンクの内容。ログインが必要 |
+| `DELETE /api/payment-links/{id}` | 発行を取り消し、行を削除する。発行した本人の未払いのリンクだけ |
+| `POST /api/payment-links/{id}/payment` | 請求リンクを支払う（`fromBankAccountNumber`、`message`） |
 | `POST /api/billings` | 請求する。残高は動かさない |
 | `GET /api/billings` | 自分宛ての未払いの請求の一覧。新しい順に、請求した人、もらう口座、金額、メッセージ、請求の日時、経過日数（`elapsedDays`、DBの時刻で満24時間ごとに1日）を返す |
 | `POST /api/billings/<請求の id>/payment` | 請求を支払う |
 
-どの API も、要求に `X-User-Id`（ユーザー id）が付いていて `ALLOW_USER_SWITCH` が `true` なら、そのユーザーとして処理する。付いていなければ `CURRENT_USER_ID` のユーザーとして処理する。`X-User-Id` がユーザー id の形式でない場合は 400、DB にいないユーザーの場合は `GET /api/me` が 404 を返す。
+ログイン、簡易ログイン、ログアウト、`GET /api/users` 以外の API は、ログインの Cookie からユーザーを決めて処理する。ログインしていない場合は 401 を返す。
+
+### ログイン
+
+| 項目 | 内容 |
+|---|---|
+| パスワード | `user_credentials` 表に argon2 のハッシュで保存する。照合は `app/security.py` で行う。ログイン ID が存在しない場合もハッシュの照合を1回行い、応答にかかる時間から登録済みの ID を探られないようにした。ID が存在しない場合とパスワードが違う場合は、同じ 401 を返す |
+| セッション | ログイン（簡易ログインを含む）のたびに推測できない値を作り、Cookie で返す。DB の `sessions` 表には、その値の SHA-256 だけを保存する。期限は設けず、ログアウトで行を消すまで有効とした |
+| Cookie | `HttpOnly`（画面の JavaScript から読めない）、`SameSite=Lax`、`Path=/api`、保存期間は400日（Chrome の上限）。`COOKIE_SECURE=true` のときは `Secure` を付ける |
+| Origin の確認 | POST などの状態を変える要求に Origin が付いている場合、`CORS_ORIGINS` に含まれるか、要求先の Host と同じアドレスでなければ 403 を返す（`app/main.py`）。画面の開発用サーバーは Host を変えずに転送するため、スマホから `npm run dev -- --host` のアドレスで開いた場合も通る |
+
+初期データのログイン ID は次のとおりである。パスワードは開発用に全員 `password` とした。
+
+| ユーザー | ログイン ID |
+|---|---|
+| サンプル | `sample` |
+| オニク | `oniku` |
+| サカナ | `sakana` |
+| 佐藤 美咲〜林 陸 | 姓と名のローマ字を `_` でつないだもの（`02_seed.sql` に記載。例：`sato_misaki`、`hayashi_riku`） |
+| 1週間以上前の未払い請求（`04_sample_reminders.sql`） | `reminder` |
+| 森 大和（`05_multi_account_users.sql`） | `mori_yamato` |
+
+初期データのパスワードのハッシュは、`backend` フォルダで次を実行して作った。パスワードを変える場合は、表示された値を `db/init` の SQL に貼る。
+
+```
+python -c "from app.security import hash_password; print(hash_password('password'))"
+```
+
 
 ### 請求の依頼
 
@@ -160,6 +197,10 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 
 | 番号 | `code` | 原因 |
 |---|---|---|
+| 401 | `NOT_AUTHENTICATED` | ログインしていない、またはログアウトなどでセッションが消えている |
+| 401 | `INVALID_CREDENTIALS` | ログイン ID またはパスワードが違う |
+| 403 | `FORBIDDEN_ORIGIN` | 許可していない画面からの、状態を変える要求 |
+| 404 | `USER_NOT_FOUND` | 簡易ログインで指定したユーザーが存在しない |
 | 400 | `INSUFFICIENT_BALANCE` | 残高を超える金額 |
 | 400 | `SAME_ACCOUNT` | 送金元と送金先が同じ口座 |
 | 400 | `ACCOUNT_SELECTION_REQUIRED` | 自分の口座が複数あるのに送金元を指定していない |
@@ -177,6 +218,8 @@ JSON の項目名は、画面の TypeScript に合わせて `accountNumber` の�
 | `bank_account` | 口座。主キーは7桁の口座番号。1人が複数の口座を持てる |
 | `transaction_history` | 取引履歴。お金の授受が完了した送金だけを記録する。`from_bank_account_number` が払う側、`to_bank_account_number` がもらう側 |
 | `billing_history` | 請求履歴（「もらう」の請求）。`from_user_id` が払う人、`to_bank_account_number` がもらう口座 |
+| `user_credentials` | ログインの認証情報。ログイン ID（英小文字・数字・`_` の3〜30文字）とパスワードのハッシュ。`users` と分け、ユーザーの一覧などの API で返さないようにした |
+| `sessions` | ログイン中の記録。Cookie の値の SHA-256 とユーザー。1人が複数のブラウザでログインできる |
 
 請求履歴の `transaction_history_id` は、支払われるまで NULL で、支払われると支払いの取引履歴を指す。値が入っていれば支払済、NULL なら未払いとする。請求の拒否は未払いと区別しない。`transaction_history_id` は UNIQUE のため、1つの取引を2つの請求の支払いとして記録することはできない。
 
@@ -224,13 +267,24 @@ pytest
 - 種類と状態の絞り込み。`all` で状態を指定すると請求の行だけが絞り込まれること
 - 不正な絞り込みの値の拒否、ほかのユーザーどうしの履歴が含まれないこと、複数口座のときにどの口座を使ったかが返ること
 
-`tests/test_user_switch.py` で、検証用のユーザー切り替えについて次を確かめている。
+`tests/conftest.py` の `client` は、サンプルさんとして簡易ログインした状態から始める。ほかのユーザーとして呼び出すテストは、`client_as` でユーザーごとに別のクライアントを作る。ログインしていない状態は `anonymous_client` を使う。
 
-- `GET /api/users` が口座を持たないユーザーも含めて全員を返すこと
-- `X-User-Id` で、自分の情報、送金相手の一覧、送金の送金元、履歴が切り替わること。切り替えたユーザーでも他人の口座からは送金できないこと
-- 送金した側と受け取った側の履歴に、同じ送金がそれぞれ送金と受け取りとして出ること
-- 不正な形式の id は 400、DB にいないユーザーは 404 になること
-- `ALLOW_USER_SWITCH=false` のときは `X-User-Id` が無視され、`GET /api/users` が 404 になること
+`tests/test_auth.py` で、ログインについて次を確かめている。
+
+- 正しいログイン ID とパスワードで Cookie が返り、`GET /api/me` が本人を返すこと。Cookie の属性（`HttpOnly`、`SameSite=Lax`、`Path=/api`）
+- パスワードが違う場合、ID が存在しない場合、大文字の ID の場合に、同じ 401 と文言を返し、セッションを作らないこと
+- ログインしていない状態では、自分の情報、送金相手、履歴、請求の取得と、送金、請求が 401 になり、残高と記録が変わらないこと。存在しない Cookie の値と、以前の `X-User-Id` でもログインできないこと
+- ログアウトでセッションの行が消え、ログアウト前に写した Cookie の値も使えなくなること。ほかのブラウザのログインは残ること
+- ログインのたびに新しい値を作ること。DB には Cookie の値の SHA-256 だけを、パスワードは argon2 のハッシュだけを保存していること
+- 許可していない Origin からの送金とログインが 403 になり、画面の開発用サーバーと要求先と同じアドレスからは通ること
+
+`tests/test_dev_login.py` で、検証用の簡易ログインについて次を確かめている。
+
+- `GET /api/users` が口座のないユーザーを含めて全員を返し、認証情報を含まないこと
+- 簡易ログインしたユーザーで、自分の情報、送金相手の一覧、送金の送金元、履歴が切り替わること。他人の口座からは送金できないこと
+- 簡易ログインも `sessions` に行を作り、ログアウトできること。同じクライアントで別のユーザーとして簡易ログインし直すと、そのユーザーになること
+- 形式が正しくないユーザー id は 422、存在しないユーザーは 404 になること
+- `ALLOW_USER_SWITCH=false` のときは、簡易ログインと `GET /api/users` が 404 になり、通常のログインはできること
 
 `tests/test_billings.py` では、テストの中でサンプルさん宛ての未払いの請求2件を入れ、請求の一覧と、請求の支払い（残高の移動、支払済の記録、二重の支払い、残高不足、他人宛ての請求、同じ請求への同時の支払い）を確かめている。
 
@@ -242,8 +296,10 @@ pytest
 | `.env.example` | 設定の見本。`.env` にコピーして使う |
 | `app/main.py` | API サーバーの起動、画面からの通信の許可、送金の失敗時の応答の形式、各 API の登録 |
 | `app/config.py` | `.env` の設定の読み込み |
-| `app/db.py` | PostgreSQL への接続の貸し出しと、操作している自分の id の取得（`X-User-Id` または `CURRENT_USER_ID`） |
+| `app/db.py` | PostgreSQL への接続の貸し出しと、操作している自分の id の取得（ログインの Cookie に対応する `sessions` の行から決める） |
+| `app/security.py` | パスワードのハッシュの作成と照合、ログインの Cookie に入れる値とその SHA-256 の作成 |
 | `app/schemas.py` | API が受け取る JSON と返す JSON の形と条件 |
+| `app/routers/auth.py` | `POST /api/login`、`POST /api/dev/login`（検証用）、`POST /api/logout` |
 | `app/routers/me.py` | `GET /api/me` |
 | `app/routers/recipients.py` | `GET /api/recipients` |
 | `app/routers/transfers.py` | `POST /api/transfers` |
@@ -252,17 +308,24 @@ pytest
 | `app/routers/history.py` | `GET /api/history`。取引履歴と請求履歴を4種類に分けてまとめる SQL を持つ |
 | `app/services/transfer.py` | 送金処理と、失敗の種類 |
 | `app/services/billing.py` | 請求の一覧の取得と、請求の支払い |
-| `tests/conftest.py` | テスト用の DB の準備 |
+| `tests/conftest.py` | テスト用の DB の準備と、ログインした状態のクライアント |
 | `tests/test_api.py` | API、送金処理、請求履歴の制約のテスト |
 | `tests/test_history.py` | 履歴の API のテスト |
-| `tests/test_user_switch.py` | 検証用のユーザー切り替えのテスト |
+| `tests/test_auth.py` | ログイン、ログアウト、ログインしていない要求の拒否、Origin の確認のテスト |
+| `tests/test_dev_login.py` | 検証用の簡易ログインと `GET /api/users` のテスト |
 | `tests/test_billings.py` | 請求の一覧と支払いのテスト |
 
 表の定義と初期データは、リポジトリ直下の `db/init` に置いている。
 
 | ファイル | 内容 |
 |---|---|
-| `db/init/01_schema.sql` | `users`、`bank_account`、`transaction_history`（取引履歴）、`billing_history`（請求履歴）の表の定義、制約、索引 |
-| `db/init/02_seed.sql` | 初期データ。「サンプル」さん（口座 1234567、残高 5,000円）と送金相手18人（口座 2000001〜2000018、残高 10,000円）。全員1口座。テストはこの状態から始める |
+| `db/init/01_schema.sql` | `users`、`bank_account`、`transaction_history`（取引履歴）、`billing_history`（請求履歴）、`user_credentials`（認証情報）、`sessions`（ログイン中の記録）の表の定義、制約、索引 |
+| `db/init/02_seed.sql` | 初期データ。「サンプル」さん（口座 1234567、残高 5,000円）と送金相手18人（口座 2000001〜2000018、残高 10,000円）。全員1口座。19人分のログイン ID とパスワードのハッシュ。テストはこの状態から始める |
 | `db/init/03_sample_history.sql` | 画面で履歴と請求を確かめるためのデータ。テストでは読み込まない。サンプルさんの送金3件、受け取り2件、請求した2件（支払済1件、未払い1件）、請求された4件（支払済1件、未払い3件。うち2件はオニクさんとサカナさんからの請求で、`tests/test_billings.py` も同じ2件を使う）。取引に合わせて残高を更新するため、DB を作った直後のサンプルさんの残高は 6,900円 になる |
-| `db/init/05_multi_account_users.sql` | 複数の口座を持つユーザーを確かめるためのデータ。テストでは読み込まない。森 大和さん（ユーザー ID の末尾 020）が口座を3つ持つ。3000001（本店、20,000円）、3000002（東支店、3,000円）、3000003（西支店、0円）。0円の口座は残高不足の表示の確認に使う |
+| `db/init/05_multi_account_users.sql` | 複数の口座を持つユーザーを確かめるためのデータ。テストでは読み込まない。森 大和さん（ユーザー ID の末尾 020）が口座を3つ持つ。3000001（本店、20,000円）、3000002（東支店、3,000円）、3000003（西支店、0円）。0円の口座は残高不足の表示の確認に使う。ログイン ID は `mori_yamato` |
+
+## 請求リンク
+
+リンクは `payment_link_transaction` 表に保存する。作成から1日で失効し、未払いの行は API サーバーが60秒ごとに削除する。支払済の行は履歴に使うため残す。
+
+この表を追加する前に DB を作った場合は、「初期データの状態に戻す」の手順で作り直すか、`db/init/01_schema.sql` の `payment_link_transaction` の部分だけを実行する。

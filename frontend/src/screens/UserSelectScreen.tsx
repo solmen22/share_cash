@@ -1,17 +1,21 @@
 import { useEffect, useState } from 'react'
 import type { DevUser } from '../types'
 import { ApiError, fetchUsers } from '../api/client'
+import { devLogin } from '../api/auth'
+import { ScreenHeader } from '../components/ScreenHeader'
 import { formatAccount, yen } from '../format'
 import './UserSelectScreen.css'
 
 type Props = {
-  onSelect: (user: DevUser) => void
+  onLoggedIn: () => void
+  onBack: () => void
 }
 
 type Result = { key: number; users?: DevUser[]; error?: string }
 
-// 検証用のユーザー選択画面。DB にいるユーザーから、操作するユーザーを選ぶ。アプリとしてのログイン機能ではない
-export function UserSelectScreen({ onSelect }: Props) {
+// 検証用の簡易ログインの画面。DB にいるユーザーを選ぶと、パスワードを入れずにそのユーザーとしてログインする。
+// ログインの後は、ログイン画面からログインした場合と同じ扱いになる
+export function UserSelectScreen({ onLoggedIn, onBack }: Props) {
   const [reloadCount, setReloadCount] = useState(0)
   const [result, setResult] = useState<Result | null>(null)
 
@@ -31,16 +35,34 @@ export function UserSelectScreen({ onSelect }: Props) {
     }
   }, [reloadCount])
 
+  const [loggingIn, setLoggingIn] = useState(false)
+  const [loginError, setLoginError] = useState('')
   const loading = result?.key !== reloadCount
+
+  const select = async (user: DevUser) => {
+    if (loggingIn) return
+    setLoggingIn(true)
+    setLoginError('')
+    try {
+      await devLogin(user.id)
+      onLoggedIn()
+    } catch (error) {
+      setLoginError(error instanceof ApiError ? error.message : 'ログインできませんでした')
+      setLoggingIn(false)
+    }
+  }
 
   return (
     <main className="user-select">
-      <header className="user-select-header">
-        <h1>ユーザーを選択</h1>
-        <p>
-          検証用の画面です。選んだユーザーとして操作します。選択はタブごとに保存されるため、タブごとに別のユーザーを選べます。
+      <ScreenHeader title="ユーザーを選んでログイン" onBack={onBack} />
+      <p className="user-select-description">
+        検証用の画面です。選んだユーザーとして、パスワードを入れずにログインします。ログインの状態は同じブラウザのタブで共通のため、別のユーザーで同時に確かめる場合は、別のブラウザかシークレットウィンドウを使ってください。
+      </p>
+      {loginError && (
+        <p className="user-select-error" role="alert">
+          {loginError}
         </p>
-      </header>
+      )}
 
       {loading ? (
         <p className="user-select-note">読み込み中…</p>
@@ -55,7 +77,7 @@ export function UserSelectScreen({ onSelect }: Props) {
         <ul className="user-select-list" aria-label="ユーザー">
           {result?.users?.map((user) => (
             <li key={user.id}>
-              <button type="button" className="user-select-item" onClick={() => onSelect(user)}>
+              <button type="button" className="user-select-item" disabled={loggingIn} onClick={() => select(user)}>
                 <img className="user-select-icon" src={user.iconUrl} alt="" />
                 <span className="user-select-text">
                   <span className="user-select-name">

@@ -143,7 +143,7 @@
 }
 
 /* 検証用のユーザー切り替えボタン。アプリの機能ではないため小さく右上に置く */
-.home-change-user {
+.home-logout {
   align-self: flex-end;
   margin-bottom: -16px;
   padding: 4px 0;

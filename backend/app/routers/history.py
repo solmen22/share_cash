@@ -5,6 +5,7 @@ from psycopg import Connection
 
 from ..db import get_conn, get_current_user_id
 from ..schemas import BillingStatus, HistoryItem, HistoryType
+from ..services.payment_link import LIFETIME
 
 router = APIRouter()
 
@@ -19,12 +20,13 @@ SELECT * FROM (
          cu.id AS cp_id, cu.name AS cp_name, cu.icon_url AS cp_icon_url,
          c.account_number AS c_number, c.branch_name AS c_branch_name, c.branch_code AS c_branch_code,
          m.account_number AS m_number, m.branch_name AS m_branch_name, m.branch_code AS m_branch_code,
-         b.id AS billing_id
+         COALESCE(b.id, l.id) AS billing_id, NULL::uuid AS link_id
   FROM transaction_history t
   JOIN bank_account m ON m.account_number = t.from_bank_account_number AND m.user_id = %(me)s
   JOIN bank_account c ON c.account_number = t.to_bank_account_number
   JOIN users cu ON cu.id = c.user_id
   LEFT JOIN billing_history b ON b.transaction_history_id = t.id
+  LEFT JOIN payment_link_transaction l ON l.transaction_history_id = t.id
 
   UNION ALL
 
@@ -33,12 +35,13 @@ SELECT * FROM (
          cu.id, cu.name, cu.icon_url,
          c.account_number, c.branch_name, c.branch_code,
          m.account_number, m.branch_name, m.branch_code,
-         b.id
+         COALESCE(b.id, l.id), NULL::uuid
   FROM transaction_history t
   JOIN bank_account m ON m.account_number = t.to_bank_account_number AND m.user_id = %(me)s
   JOIN bank_account c ON c.account_number = t.from_bank_account_number
   JOIN users cu ON cu.id = c.user_id
   LEFT JOIN billing_history b ON b.transaction_history_id = t.id
+  LEFT JOIN payment_link_transaction l ON l.transaction_history_id = t.id
 
   UNION ALL
 
@@ -48,7 +51,7 @@ SELECT * FROM (
          cu.id, cu.name, cu.icon_url,
          c.account_number, c.branch_name, c.branch_code,
          m.account_number, m.branch_name, m.branch_code,
-         NULL::uuid
+         NULL::uuid, NULL::uuid
   FROM billing_history bh
   JOIN bank_account m ON m.account_number = bh.to_bank_account_number AND m.user_id = %(me)s
   JOIN users cu ON cu.id = bh.from_user_id
@@ -63,13 +66,44 @@ SELECT * FROM (
          cu.id, cu.name, cu.icon_url,
          c.account_number, c.branch_name, c.branch_code,
          m.account_number, m.branch_name, m.branch_code,
-         NULL::uuid
+         NULL::uuid, NULL::uuid
   FROM billing_history bh
   JOIN bank_account c ON c.account_number = bh.to_bank_account_number
   JOIN users cu ON cu.id = c.user_id
   LEFT JOIN transaction_history t ON t.id = bh.transaction_history_id
   LEFT JOIN bank_account m ON m.account_number = t.from_bank_account_number
   WHERE bh.from_user_id = %(me)s
+
+  UNION ALL
+
+  -- 自分がリンクで請求した：未払いの間は相手が決まっていない。期限が切れた未払いのリンクは出さない
+  SELECT 'billing', 'out', pl.id, pl.amount, pl.message,
+         pl.created_at, pl.transaction_history_id IS NOT NULL, t.completed_at,
+         cu.id, cu.name, cu.icon_url,
+         c.account_number, c.branch_name, c.branch_code,
+         m.account_number, m.branch_name, m.branch_code,
+         NULL::uuid, pl.id
+  FROM payment_link_transaction pl
+  JOIN bank_account m ON m.account_number = pl.to_bank_account_number AND m.user_id = %(me)s
+  LEFT JOIN transaction_history t ON t.id = pl.transaction_history_id
+  LEFT JOIN bank_account c ON c.account_number = t.from_bank_account_number
+  LEFT JOIN users cu ON cu.id = c.user_id
+  WHERE pl.transaction_history_id IS NOT NULL OR pl.created_at > now() - %(lifetime)s::interval
+
+  UNION ALL
+
+  -- 自分がリンクの請求を支払った
+  SELECT 'billing', 'in', pl.id, pl.amount, pl.message,
+         pl.created_at, true, t.completed_at,
+         cu.id, cu.name, cu.icon_url,
+         c.account_number, c.branch_name, c.branch_code,
+         m.account_number, m.branch_name, m.branch_code,
+         NULL::uuid, pl.id
+  FROM payment_link_transaction pl
+  JOIN bank_account c ON c.account_number = pl.to_bank_account_number
+  JOIN users cu ON cu.id = c.user_id
+  JOIN transaction_history t ON t.id = pl.transaction_history_id
+  JOIN bank_account m ON m.account_number = t.from_bank_account_number AND m.user_id = %(me)s
 ) AS history
 WHERE (
     %(type)s = 'all'
@@ -105,7 +139,7 @@ def list_history(
     user_id: UUID = Depends(get_current_user_id),
 ) -> list[HistoryItem]:
     """自分が関わる履歴を新しい順に返す。status は請求の行だけを絞り込み、送金と受け取りの行には影響しない"""
-    rows = conn.execute(HISTORY_SQL, {'me': user_id, 'type': type, 'status': status}).fetchall()
+    rows = conn.execute(HISTORY_SQL, {'me': user_id, 'type': type, 'status': status, 'lifetime': LIFETIME}).fetchall()
     return [
         HistoryItem(
             type=row['type'],
@@ -116,10 +150,13 @@ def list_history(
             occurred_at=row['occurred_at'],
             is_completed=row['is_completed'],
             completed_at=row['completed_at'],
-            counterpart={'id': row['cp_id'], 'name': row['cp_name'], 'icon_url': row['cp_icon_url']},
+            counterpart=(
+                {'id': row['cp_id'], 'name': row['cp_name'], 'icon_url': row['cp_icon_url']} if row['cp_id'] else None
+            ),
             counterpart_account=_account(row, 'c'),
             my_account=_account(row, 'm'),
             billing_id=row['billing_id'],
+            link_id=row['link_id'],
         )
         for row in rows
     ]
