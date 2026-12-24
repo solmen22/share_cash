@@ -51,9 +51,10 @@ export type HistoryItem = {
   isCompleted: boolean
   // billing は支払われた日時。未払いなら null
   completedAt: string | null
+  // 未払いのリンクでの請求は、払う人が決まっていないため null
   // 拒否した請求の取消日時。送金・受け取り・未払い・支払済なら null
   deniedAt: string | null
-  counterpart: { id: string; name: string; iconUrl: string }
+  counterpart: { id: string; name: string; iconUrl: string } | null
   // 相手の口座。transfer の out は送金先、in は送金元。
   // billing の out は相手が支払いに使った口座（未払いなら null）、in は請求の受取口座（支払先）
   counterpartAccount: AccountSummary | null
@@ -62,6 +63,8 @@ export type HistoryItem = {
   myAccount: AccountSummary | null
   // transfer が請求への支払いの場合、その請求の id
   billingId: string | null
+  // リンクでの請求の場合、そのリンクの id
+  linkId: string | null
 }
 
 // 自分宛ての未払いの請求
@@ -75,4 +78,20 @@ export type Billing = {
   message: string | null
   createdAt: string
   elapsedDays: number
+}
+
+// 請求リンクの内容
+export type PaymentLink = {
+  id: string
+  // 請求した人
+  requester: Omit<Recipient, 'accounts'>
+  // 支払ったお金が入る、請求した人の口座
+  toAccount: RecipientAccount
+  amount: number
+  message: string | null
+  createdAt: string
+  expiresAt: string
+  // 自分が発行したリンクか
+  isOwn: boolean
+  isPaid: boolean
 }

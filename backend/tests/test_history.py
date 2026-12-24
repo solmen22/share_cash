@@ -72,7 +72,7 @@ def by_id(items: list[dict]) -> dict[str, dict]:
     return {item['id']: item for item in items}
 
 
-def test_denied_billing_history_for_both_users(client, db, records):
+def test_denied_billing_history_for_both_users(client, client_as, db, records):
     billing_id = bill(db, ME, ONIKU_ACCOUNT, 900)
     response = client.post(f'/api/billings/{billing_id}/denial')
     denied_at = response.json()['deniedAt']
@@ -84,7 +84,7 @@ def test_denied_billing_history_for_both_users(client, db, records):
         assert items[0]['completedAt'] is None and items[0]['isCompleted'] is False
         for status in ('pending', 'completed'):
             assert billing_id not in by_id(history(client, type=kind, status=status))
-    other = client.get('/api/history?status=denied', headers={'X-User-Id': ONIKU_ID}).json()
+    other = client_as(ONIKU_ID).get('/api/history?status=denied').json()
     assert len(other) == 1 and other[0]['direction'] == 'out'
     assert other[0]['deniedAt'] == denied_at
     assert other[0]['counterpart']['id'] == ME

@@ -1,9 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import type { Account, Me } from '../types'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { AmountInput } from '../components/AmountInput'
 import { AccountSummary } from '../components/AccountSummary'
 import { formatAccount } from '../format'
+import { ApiError } from '../api/client'
+import { createPaymentLink } from '../api/paymentLink'
 import './ReceiveScreen.css'
 
 const MESSAGE_MAX_LENGTH = 50
@@ -21,6 +23,7 @@ type Props = {
   initialDraft: RequestDraft | null
   onBack: () => void
   onSelectPerson: (draft: RequestDraft) => void
+  onLinkCreated: (linkId: string) => void
 }
 
 export function ReceiveScreen({
@@ -30,6 +33,7 @@ export function ReceiveScreen({
   initialDraft,
   onBack,
   onSelectPerson,
+  onLinkCreated,
 }: Props) {
   const [amountDigits, setAmountDigits] = useState(
     initialDraft && initialDraft.amount > 0 ? String(initialDraft.amount) : '',
@@ -38,6 +42,26 @@ export function ReceiveScreen({
 
   const amount = amountDigits === '' ? 0 : Number(amountDigits)
   const canSelectPerson = amount > 0
+
+  // 二重に発行しないよう、ref でも発行中を持つ
+  const issuingRef = useRef(false)
+  const [issuing, setIssuing] = useState(false)
+  const [linkError, setLinkError] = useState('')
+
+  async function handleIssueLink() {
+    if (!canSelectPerson || issuingRef.current) return
+    issuingRef.current = true
+    setIssuing(true)
+    setLinkError('')
+    try {
+      const link = await createPaymentLink({ toBankAccountNumber: account.accountNumber, amount, message })
+      onLinkCreated(link.id)
+    } catch (error) {
+      setLinkError(error instanceof ApiError ? error.message : 'リンクを発行できませんでした')
+      issuingRef.current = false
+      setIssuing(false)
+    }
+  }
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -105,9 +129,19 @@ export function ReceiveScreen({
           >
             人を選ぶ
           </button>
-          <button type="button" className="secondary-button" disabled>
-            リンクを発行
+          <button
+            type="button"
+            className="secondary-button"
+            disabled={!canSelectPerson || issuing}
+            onClick={() => void handleIssueLink()}
+          >
+            {issuing ? '発行中…' : 'リンクを発行'}
           </button>
+          {linkError && (
+            <p className="receive-error" role="alert">
+              {linkError}
+            </p>
+          )}
         </div>
       </form>
     </main>

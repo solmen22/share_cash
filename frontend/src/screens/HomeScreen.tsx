@@ -19,8 +19,7 @@ type Props = {
   onSend: () => void
   onReceive: () => void
   onHistory: () => void
-  // 検証用：ユーザー選択画面に戻る
-  onChangeUser: () => void
+  onLogout: () => void
   onSelectBilling: (billing: Billing) => void
 }
 
@@ -36,15 +35,15 @@ export function HomeScreen({
   onReceive,
   onHistory,
   onSelectBilling,
-  onChangeUser,
+  onLogout,
 }: Props) {
   return (
     <main className="home">
       {reminders.length > 0 && (
         <BillingReminder billings={reminders} onAcknowledge={onAcknowledge} onPay={onPayBilling} />
       )}
-      <button type="button" className="home-change-user" onClick={onChangeUser}>
-        ユーザーを切り替える（検証用）
+      <button type="button" className="home-logout" onClick={onLogout}>
+        ログアウト
       </button>
       <section className="home-user">
         <img className="home-user-icon" src={me.iconUrl} alt="" />

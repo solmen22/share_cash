@@ -1,0 +1,112 @@
+.link-status,
+.link-issued {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  min-height: 100svh;
+  padding: 64px 20px 32px;
+  text-align: center;
+}
+
+.link-issued-icon {
+  width: 72px;
+}
+
+.link-issued h1 {
+  margin: 0;
+  color: var(--text-h);
+  font-size: 1.4rem;
+}
+
+.link-issued time {
+  margin-top: -8px;
+  font-size: 0.9rem;
+}
+
+.link-issued-detail,
+.link-issued-url {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.link-issued-detail {
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--page-bg);
+}
+
+.link-issued p {
+  margin: 0;
+}
+
+.link-issued-amount {
+  color: var(--text-h);
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.link-issued-amount span {
+  margin-left: 4px;
+  font-size: 1.1rem;
+}
+
+.link-issued-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.link-issued-url input {
+  width: 100%;
+  padding: 12px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  color: var(--text-h);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.link-issued-url p {
+  font-size: 0.8rem;
+}
+
+.link-issued-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin-top: auto;
+}
+
+.link-text-button {
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-issued-confirm {
+  font-size: 0.8rem;
+}
+
+.link-issued-confirm button {
+  margin-left: 8px;
+}
+
+.link-text-button.is-danger,
+.link-error {
+  color: var(--error);
+}
+
+.link-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: auto;
+}

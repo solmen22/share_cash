@@ -4,11 +4,10 @@ import psycopg
 import pytest
 from psycopg.rows import dict_row
 
-from app.config import DEFAULT_CURRENT_USER_ID
 from app.schemas import TransferRequest
 from app.services.transfer import InsufficientBalanceError, transfer
 
-ME = DEFAULT_CURRENT_USER_ID
+ME = '00000000-0000-4000-8000-000000000000'
 MY_ACCOUNT = '1234567'
 ONIKU_ID = '00000000-0000-4000-8000-000000000001'
 ONIKU_ACCOUNT = '2000001'

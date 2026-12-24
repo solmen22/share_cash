@@ -3,6 +3,8 @@ import type { BillingStatus, HistoryItem, HistoryType } from '../types'
 import { ScreenHeader } from '../components/ScreenHeader'
 import { ApiError } from '../api/client'
 import { fetchHistory } from '../api/history'
+import { CopyLinkButton } from '../components/CopyLinkButton'
+import { paymentLinkUrl } from '../paymentLinkUrl'
 import { formatAccount, formatDateTime, yen } from '../format'
 import './HistoryScreen.css'
 
@@ -11,6 +13,7 @@ type Props = {
   // 自分の口座が2つ以上あるか。ある場合は、各履歴でどの自分の口座を使ったかを表示する
   hasMultipleAccounts: boolean
   onBack: () => void
+  onResend: (item: HistoryItem) => void
 }
 
 const TYPE_OPTIONS: { value: HistoryType; label: string }[] = [
@@ -29,7 +32,7 @@ const STATUS_OPTIONS: { value: BillingStatus; label: string }[] = [
 
 type Result = { key: string; items?: HistoryItem[]; error?: string }
 
-export function HistoryScreen({ myName, hasMultipleAccounts, onBack }: Props) {
+export function HistoryScreen({ myName, hasMultipleAccounts, onBack, onResend }: Props) {
   const [type, setType] = useState<HistoryType>('all')
   const [status, setStatus] = useState<BillingStatus>('all')
   const [reloadCount, setReloadCount] = useState(0)
@@ -95,6 +98,7 @@ export function HistoryScreen({ myName, hasMultipleAccounts, onBack }: Props) {
                 item={item}
                 myName={myName}
                 hasMultipleAccounts={hasMultipleAccounts}
+                onResend={onResend}
               />
             ))}
           </ul>
@@ -138,7 +142,8 @@ type Detail = { label: string; value: string }
 
 // 履歴1件の見出し・金額・詳細の行を、種類ごとに組み立てる
 function describe(item: HistoryItem, myName: string, hasMultipleAccounts: boolean) {
-  const name = `${item.counterpart.name}さん`
+  // 未払いのリンクでの請求は、相手が決まっていない
+  const name = item.counterpart ? `${item.counterpart.name}さん` : ''
   const account = (a: HistoryItem['counterpartAccount']) => (a ? formatAccount(a) : null)
   const details: (Detail | null)[] = []
   let title: string
@@ -169,7 +174,7 @@ function describe(item: HistoryItem, myName: string, hasMultipleAccounts: boolea
       details.push({ label: '支払元', value: `${payer}（支払いなし）` })
     } else if (item.direction === 'out') {
       // 自分が請求した：相手が支払いに使った口座を表示する
-      title = `${name}に請求`
+      title = item.counterpart ? `${name}に請求` : 'リンクで請求'
       if (item.isCompleted) details.push({ label: '支払元', value: account(item.counterpartAccount) ?? '' })
       if (hasMultipleAccounts) details.push({ label: '受取口座', value: account(item.myAccount) ?? '' })
     } else {
@@ -189,13 +194,21 @@ function describe(item: HistoryItem, myName: string, hasMultipleAccounts: boolea
   return { title, amount, amountKind, details: details.filter((d): d is Detail => d !== null) }
 }
 
-function HistoryRow({ item, myName, hasMultipleAccounts }: { item: HistoryItem } & Omit<Props, 'onBack'>) {
+type HistoryRowProps = Pick<Props, 'myName' | 'hasMultipleAccounts' | 'onResend'> & { item: HistoryItem }
+
+function HistoryRow({ item, myName, hasMultipleAccounts, onResend }: HistoryRowProps) {
   const { title, amount, amountKind, details } = describe(item, myName, hasMultipleAccounts)
   const status = item.deniedAt ? 'denied' : item.isCompleted ? 'completed' : 'pending'
 
   return (
     <li className="history-item">
-      <img className="history-item-icon" src={item.counterpart.iconUrl} alt="" />
+      {item.counterpart ? (
+        <img className="history-item-icon" src={item.counterpart.iconUrl} alt="" />
+      ) : (
+        <span className="history-item-icon is-link" aria-hidden="true">
+          🔗
+        </span>
+      )}
       <div className="history-item-body">
         <div className="history-item-head">
           <p className="history-item-title">{title}</p>
@@ -222,6 +235,17 @@ function HistoryRow({ item, myName, hasMultipleAccounts }: { item: HistoryItem }
         </dl>
 
         {item.message && <p className="history-item-message">{item.message}</p>}
+        {item.linkId && !item.isCompleted && (
+          <div className="history-link-actions">
+            <a href={`#link/${item.linkId}`}>詳細・取り消し</a>
+            <CopyLinkButton url={paymentLinkUrl(item.linkId)} className="secondary-button history-resend" />
+          </div>
+        )}
+        {item.type === 'transfer' && item.direction === 'out' && item.counterpartAccount && (
+          <button type="button" className="secondary-button history-resend" onClick={() => onResend(item)}>
+            <span aria-hidden="true">↻</span> 再度送る
+          </button>
+        )}
       </div>
     </li>
   )

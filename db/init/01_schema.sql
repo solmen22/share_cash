@@ -55,3 +55,38 @@ CREATE TABLE billing_history (
 -- 払う人ごと、もらう口座ごとに請求を新しい順に取り出すための索引
 CREATE INDEX billing_history_from_idx ON billing_history (from_user_id, created_at DESC);
 CREATE INDEX billing_history_to_idx   ON billing_history (to_bank_account_number, created_at DESC);
+
+-- ログインの認証情報。users と分け、ユーザーの一覧などの API でパスワードのハッシュを返さないようにする
+-- login_id はユーザーが決める ID（英小文字・数字・_ の3〜30文字）
+-- password_hash は argon2 のハッシュ。元のパスワードは保存しない
+CREATE TABLE user_credentials (
+  user_id       uuid        PRIMARY KEY REFERENCES users (id),
+  login_id      varchar(30) NOT NULL UNIQUE CHECK (login_id ~ '^[a-z0-9_]{3,30}$'),
+  password_hash text        NOT NULL
+);
+
+-- ログイン中の記録。ログイン（簡易ログインを含む）のたびに1行を作り、ログアウトで消す。期限は設けない
+-- token_hash は Cookie に入れた値の SHA-256。DB の中身が漏れても、ここから Cookie の値は作れない
+-- 1人が複数のブラウザでログインできるよう、1人に複数行を許す
+CREATE TABLE sessions (
+  token_hash bytea       PRIMARY KEY,
+  user_id    uuid        NOT NULL REFERENCES users (id),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX sessions_user_id_idx ON sessions (user_id);
+
+-- リンクでの請求。払う人は決めずに作り、リンクを開いて支払った人が払う。to はもらう口座
+-- 支払われるまで transaction_history_id は NULL
+-- 未払いのまま作成から1日たった行は失効とし、API サーバーが削除する。支払済の行は履歴に使うため残す
+-- 発行を取り消した場合は行を削除する
+CREATE TABLE payment_link_transaction (
+  id                     uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  to_bank_account_number char(7)     NOT NULL REFERENCES bank_account (account_number),
+  amount                 bigint      NOT NULL CHECK (amount > 0),
+  message                varchar(50) CHECK (message <> ''),
+  created_at             timestamptz NOT NULL DEFAULT now(),
+  transaction_history_id uuid        UNIQUE REFERENCES transaction_history (id)
+);
+
+CREATE INDEX payment_link_transaction_to_idx ON payment_link_transaction (to_bank_account_number, created_at DESC);

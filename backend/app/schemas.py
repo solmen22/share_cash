@@ -18,6 +18,15 @@ class CamelModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
+class LoginRequest(CamelModel):
+    login_id: str = Field(min_length=1, max_length=30)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class DevLoginRequest(CamelModel):
+    user_id: UUID
+
+
 class OwnAccount(CamelModel):
     account_number: str
     branch_name: str
@@ -160,8 +169,9 @@ class HistoryItem(CamelModel):
     is_completed: bool
     # transfer は完了日時、billing は支払われた日時（未払いなら null）
     completed_at: datetime | None
+    # 未払いのリンクでの請求は、払う人が決まっていないため null
     denied_at: datetime | None
-    counterpart: Counterpart
+    counterpart: Counterpart | None
     # 相手の口座。transfer の out は送金先、in は送金元。
     # billing の out は相手が支払いに使った口座（未払いなら null）、in は請求の受取口座（支払先）
     counterpart_account: AccountSummary | None
@@ -170,6 +180,8 @@ class HistoryItem(CamelModel):
     my_account: AccountSummary | None
     # transfer が請求への支払いの場合、その請求の id
     billing_id: UUID | None
+    # リンクでの請求の場合、そのリンクの id
+    link_id: UUID | None
 
 
 class BillingRequest(CamelModel):
@@ -193,3 +205,23 @@ class BillingResponse(CamelModel):
     amount: int
     message: str | None
     created_at: datetime
+
+
+class PaymentLinkRequest(MessageModel):
+    # お金を受け取る自分の口座。自分の口座が1つの場合は省略できる
+    to_bank_account_number: AccountNumber | None = None
+    amount: int = Field(strict=True, gt=0, le=AMOUNT_MAX)
+
+
+class PaymentLink(CamelModel):
+    id: UUID
+    # 請求した人。もらう口座の持ち主
+    requester: BillingRequester
+    to_account: RecipientAccount
+    amount: int
+    message: str | None
+    created_at: datetime
+    expires_at: datetime
+    # 自分が発行したリンクか
+    is_own: bool
+    is_paid: bool
