@@ -183,3 +183,22 @@
   border-radius: 10px;
   font-size: 0.9rem;
 }
+
+.history-item-icon.is-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--page-bg);
+}
+
+.history-link-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  font-size: 0.8rem;
+}
+
+.history-link-actions a {
+  color: var(--accent);
+}

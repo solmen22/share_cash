@@ -51,7 +51,7 @@ API サーバーの `.env` で `ALLOW_USER_SWITCH=true`（初期設定）の間�
 | `#receive/confirm` | 請求内容の確認（スライドして請求する） | `screens/RequestConfirmScreen.tsx` |
 | `#receive/complete` | 請求完了 | `screens/RequestCompleteScreen.tsx` |
 
-ホームの「リンクを発行」ボタンは押せない状態にしている。
+ホームの
 
 ## 口座が複数ある場合の画面
 
@@ -189,3 +189,14 @@ API サーバーとの通信を置いている。
 | `arrow-right.png` | ホームの「送る」ボタン、スライド式ボタンのつまみ。「もらう」ボタンでは左右反転して使う |
 | `chevron-right.png` | 戻るボタン（反転）、履歴ボタン、請求の一覧の右端、送金相手のカードと一覧の右端 |
 | `approval.png` | 送金完了画面のチェックマーク |
+
+## 請求リンク
+
+「もらう」で金額（1円以上）を入力して「リンクを発行」を押すと、相手に送る URL が作られる。
+
+| URL | 表示する内容 |
+|---|---|
+| `#link/<id>` | 発行した本人にはリンクのコピーと取り消し、ほかの人には請求の詳細（`screens/PaymentLinkScreen.tsx`） |
+| `#link/<id>/pay` | 支払い（請求の支払い画面 `screens/BillingPaymentScreen.tsx` を共用） |
+
+未ログインでリンクを開くとログイン画面が出て、ログイン後にリンクの内容を表示する。リンクは作成から1日で失効し、支払えるのは1回だけである。履歴では請求と同じ扱いで、未完了の間はリンクをコピーできる。

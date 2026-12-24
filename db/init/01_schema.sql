@@ -72,3 +72,18 @@ CREATE TABLE sessions (
 );
 
 CREATE INDEX sessions_user_id_idx ON sessions (user_id);
+
+-- リンクでの請求。払う人は決めずに作り、リンクを開いて支払った人が払う。to はもらう口座
+-- 支払われるまで transaction_history_id は NULL
+-- 未払いのまま作成から1日たった行は失効とし、API サーバーが削除する。支払済の行は履歴に使うため残す
+-- 発行を取り消した場合は行を削除する
+CREATE TABLE payment_link_transaction (
+  id                     uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
+  to_bank_account_number char(7)     NOT NULL REFERENCES bank_account (account_number),
+  amount                 bigint      NOT NULL CHECK (amount > 0),
+  message                varchar(50) CHECK (message <> ''),
+  created_at             timestamptz NOT NULL DEFAULT now(),
+  transaction_history_id uuid        UNIQUE REFERENCES transaction_history (id)
+);
+
+CREATE INDEX payment_link_transaction_to_idx ON payment_link_transaction (to_bank_account_number, created_at DESC);

@@ -1,5 +1,7 @@
+import asyncio
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
@@ -8,14 +10,37 @@ from fastapi.responses import JSONResponse, Response
 
 from .config import settings
 from .db import create_pool
-from .routers import auth, billings, history, me, recipients, transfers, users
+from .routers import auth, billings, history, me, payment_links, recipients, transfers, users
+from .services.payment_link import delete_expired_links
 from .services.transfer import TransferError
+
+
+# 期限が切れた請求リンクを削除する間隔（秒）
+CLEANUP_INTERVAL_SECONDS = 60
+
+
+async def delete_expired_links_periodically(app: FastAPI) -> None:
+    def run() -> None:
+        with app.state.pool.connection() as conn:
+            delete_expired_links(conn)
+
+    while True:
+        try:
+            await asyncio.to_thread(run)
+        except Exception:
+            # DB に接続できないときなどは、次の回にやり直す
+            logging.getLogger(__name__).exception('期限切れの請求リンクを削除できませんでした')
+        await asyncio.sleep(CLEANUP_INTERVAL_SECONDS)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.pool = create_pool(settings.database_url)
+    cleanup = asyncio.create_task(delete_expired_links_periodically(app))
     yield
+    cleanup.cancel()
+    with suppress(asyncio.CancelledError):
+        await cleanup
     app.state.pool.close()
 
 
@@ -68,3 +93,4 @@ app.include_router(transfers.router, prefix='/api')
 app.include_router(history.router, prefix='/api')
 app.include_router(users.router, prefix='/api')
 app.include_router(billings.router, prefix='/api')
+app.include_router(payment_links.router, prefix='/api')

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { Billing, HistoryItem, Me, Recipient } from './types'
+import type { Billing, HistoryItem, Me, PaymentLink, Recipient } from './types'
 import { ApiError, fetchMe, fetchRecipients, setUnauthorizedHandler } from './api/client'
 import { logout } from './api/auth'
-import { fetchBillings } from './api/billing'
+import { fetchBillings, payBilling } from './api/billing'
+import { payPaymentLink } from './api/paymentLink'
 import type { SendMoneyResult } from './api/transfer'
 import type { CreatedBilling } from './api/billing'
 import { formatAccount } from './format'
@@ -13,6 +14,7 @@ import { BillingDetailScreen } from './screens/BillingDetailScreen'
 import { BillingPaymentScreen } from './screens/BillingPaymentScreen'
 import { TransferCompleteScreen } from './screens/TransferCompleteScreen'
 import { StatusScreen } from './screens/StatusScreen'
+import { PaymentLinkScreen } from './screens/PaymentLinkScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
 import { UserSelectScreen } from './screens/UserSelectScreen'
 import { LoginScreen } from './screens/LoginScreen'
@@ -51,6 +53,10 @@ function App() {
   const [requestDraft, setRequestDraft] = useState<RequestDraft | null>(null)
   const [requestRecipientId, setRequestRecipientId] = useState<string | null>(null)
   const [completedRequest, setCompletedRequest] = useState<CompletedRequest | null>(null)
+
+  // 支払いに進んだ請求リンクと、この画面で発行した直後のリンクの id
+  const [payingLink, setPayingLink] = useState<PaymentLink | null>(null)
+  const [createdLinkId, setCreatedLinkId] = useState<string | null>(null)
 
   useEffect(() => {
     const handleRouteChange = () => setRoute(window.location.hash)
@@ -109,6 +115,8 @@ function App() {
     setRequestDraft(null)
     setRequestRecipientId(null)
     setCompletedRequest(null)
+    setPayingLink(null)
+    setCreatedLinkId(null)
   }, [])
 
   // どの画面の通信でも、401 が返ったらログイン画面に移る。表示していた画面のハッシュは変えず、
@@ -200,9 +208,52 @@ function App() {
     )
   }
 
+  // 請求リンク。未ログインで開いた場合も、ハッシュを保ったままログインした後にここへ来る
+  const linkMatch = route.match(/^#link\/([^/]+)(\/pay)?$/)
+  if (linkMatch) {
+    const [, linkId, pay] = linkMatch
+    const goHome = () => { window.location.hash = '' }
+    // 再読み込みなどで内容が失われた場合は、支払い画面ではなく詳細から表示する
+    if (pay && selectedAccount && payingLink?.id === linkId) {
+      const { requester, toAccount } = payingLink
+      return (
+        <BillingPaymentScreen
+          key={linkId}
+          me={me}
+          initialFromAccountNumber={selectedAccount.accountNumber}
+          billing={payingLink}
+          onPay={(from, message) => payPaymentLink(linkId, from, message)}
+          onBack={() => { window.location.hash = `link/${linkId}` }}
+          onComplete={(result) => {
+            setPayingLink(null)
+            completeTransfer(
+              recipients.find((r) => r.id === requester.id) ?? { ...requester, accounts: [toAccount] },
+              result,
+            )
+          }}
+        />
+      )
+    }
+    return (
+      <PaymentLinkScreen
+        key={linkId}
+        linkId={linkId}
+        justCreated={createdLinkId === linkId}
+        onHome={() => {
+          setCreatedLinkId(null)
+          goHome()
+        }}
+        onPay={(link) => {
+          setPayingLink(link)
+          window.location.hash = `link/${link.id}/pay`
+        }}
+      />
+    )
+  }
+
   if (route === '#history' || route.startsWith('#history/send/')) {
     const item = resend && route === `#history/send/${resend.id}` ? resend : null
-    const recipient = item && recipients.find((r) => r.id === item.counterpart.id)
+    const recipient = item && recipients.find((r) => r.id === item.counterpart?.id)
     const toAccount = recipient?.accounts.find((a) => a.accountNumber === item?.counterpartAccount?.accountNumber)
     const onBack = () => { window.location.hash = 'history' }
     if (item && (!recipient || !toAccount || !selectedAccount)) {
@@ -304,6 +355,14 @@ function App() {
           setRequestDraft(draft)
           window.location.hash = 'receive/select'
         }}
+        onLinkCreated={(linkId) => {
+          setRequestDraft(null)
+          setRequestRecipientId(null)
+          setCreatedLinkId(linkId)
+          // 戻る操作で入力画面に戻らず、ホームに戻るようにする
+          window.history.replaceState(null, '', '#')
+          window.location.hash = `link/${linkId}`
+        }}
       />
     )
   }
@@ -345,6 +404,7 @@ function App() {
         me={me}
         initialFromAccountNumber={selectedAccount.accountNumber}
         billing={payingBilling}
+        onPay={(from, message) => payBilling({ billingId: id, fromBankAccountNumber: from, message })}
         onBack={() => { window.location.hash = reminders.includes(payingBilling) ? '' : `billing/${id}` }}
         onComplete={(result) => {
           setBillings((current) => current.filter((b) => b.id !== id))
