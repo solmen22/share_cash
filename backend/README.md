@@ -65,7 +65,7 @@ macOS の場合は、1行目を `python3 -m venv .venv`、2行目を `source .ve
 | 項目 | 内容 |
 |---|---|
 | `DATABASE_URL` | PostgreSQL の接続先 |
-| `ALLOW_USER_SWITCH` | 検証用の簡易ログイン。`true`（省略時も `true`）の間は、`POST /api/dev/login` でパスワードなしにログインでき、`GET /api/users` を使える。誰でも他人としてログインできるため、本番では必ず `false` にする |
+| `ALLOW_USER_SWITCH` | 検証用の簡易ログイン。`false`（省略時も `false`）なら、ログイン ID とパスワードが必須。`true` の間は、`POST /api/dev/login` でパスワードなしにログインでき、`GET /api/users` を使える。誰でも他人としてログインできるため、本番では必ず `false` にする |
 | `CORS_ORIGINS` | API を呼び出してよい画面のアドレス。初期設定は画面の開発用サーバー（http://localhost:5173）。送金などの要求の Origin の確認にも使う |
 | `COOKIE_SECURE` | `true` にすると、ログインの Cookie を HTTPS の通信でだけ送る。初期設定は `false`。本番で HTTPS を使う場合は `true` にする |
 | `SESSION_COOKIE_NAME` | ログインの Cookie の名前。初期設定は `share_cash_session` |

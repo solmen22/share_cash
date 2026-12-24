@@ -19,6 +19,8 @@ TEST_DATABASE_URL = os.getenv(
 )
 # app を読み込む前に接続先をテスト用の DB に切り替える
 os.environ['DATABASE_URL'] = TEST_DATABASE_URL
+# 初期設定では無効の簡易ログインを、テストの準備で各ユーザーとしてログインするために有効にする
+os.environ['ALLOW_USER_SWITCH'] = 'true'
 
 from fastapi.testclient import TestClient  # noqa: E402
 
