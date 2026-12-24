@@ -1,5 +1,6 @@
 import type { Account, Billing, Me } from '../types'
 import { formatAccount, yen } from '../format'
+import { BillingReminder } from '../components/BillingReminder'
 import arrowRight from '../assets/icons/arrow-right.png'
 import chevronRight from '../assets/icons/chevron-right.png'
 import wallet from '../assets/icons/wallet.png'
@@ -11,12 +12,14 @@ type Props = {
   account: Account | null
   // 自分宛ての未払いの請求
   billings: Billing[]
+  reminders: Billing[]
+  onAcknowledge: () => void
+  onPayBilling: (billing: Billing) => void
   onSelectAccount: (accountNumber: string) => void
   onSend: () => void
   onReceive: () => void
   onHistory: () => void
-  // 検証用：ユーザー選択画面に戻る
-  onChangeUser: () => void
+  onLogout: () => void
   onSelectBilling: (billing: Billing) => void
 }
 
@@ -24,17 +27,23 @@ export function HomeScreen({
   me,
   account,
   billings,
+  reminders,
+  onAcknowledge,
+  onPayBilling,
   onSelectAccount,
   onSend,
   onReceive,
   onHistory,
   onSelectBilling,
-  onChangeUser,
+  onLogout,
 }: Props) {
   return (
     <main className="home">
-      <button type="button" className="home-change-user" onClick={onChangeUser}>
-        ユーザーを切り替える（検証用）
+      {reminders.length > 0 && (
+        <BillingReminder billings={reminders} onAcknowledge={onAcknowledge} onPay={onPayBilling} />
+      )}
+      <button type="button" className="home-logout" onClick={onLogout}>
+        ログアウト
       </button>
       <section className="home-user">
         <img className="home-user-icon" src={me.iconUrl} alt="" />

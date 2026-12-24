@@ -1,0 +1,119 @@
+html:has(.billing-reminder[open]) {
+  overflow: hidden;
+}
+
+.billing-reminder::backdrop {
+  background: rgb(16 24 32 / 52%);
+}
+
+.billing-reminder[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: min(390px, 92vw);
+  max-width: none;
+  max-height: 90dvh;
+  padding: 22px 16px 16px;
+  border: none;
+  border-radius: 20px;
+  background: var(--bg);
+  color: var(--text-h);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 18%);
+}
+
+.billing-reminder h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: clamp(0.94rem, 4.5vw, 1.05rem);
+  text-wrap: balance;
+  outline: none;
+}
+
+.billing-reminder h2 span {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.billing-reminder ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: min(45dvh, 21.5rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--border);
+}
+
+.billing-reminder li + li {
+  border-top: 1px solid var(--border);
+}
+
+.reminder-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-weight: 600;
+  cursor: pointer;
+  outline-offset: -2px;
+}
+
+.reminder-item:is(:hover, :active, :focus-visible) {
+  background: var(--accent-bg);
+}
+
+.reminder-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.reminder-requester {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.reminder-requester small,
+.reminder-requester time {
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.reminder-requester time {
+  display: block;
+  margin-top: 3px;
+  white-space: normal;
+}
+
+.reminder-amount {
+  font-size: 1.1rem;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.reminder-amount small {
+  display: block;
+  color: var(--error);
+  font-size: 0.85rem;
+}
+
+.reminder-chevron {
+  width: 8px;
+  opacity: 0.5;
+}

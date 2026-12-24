@@ -84,7 +84,7 @@ def list_unpaid_billings(conn: Connection, user_id: UUID) -> list[dict[str, Any]
     """自分宛ての未払いの請求を、新しい順に返す。請求した人は、もらう口座の持ち主とする"""
     rows = conn.execute(
         """
-        SELECT b.id, b.amount, b.message, b.created_at,
+        SELECT b.id, b.amount, b.message, b.created_at, now() - b.created_at AS elapsed,
                a.account_number, a.branch_name, a.branch_code,
                u.id AS requester_id, u.name, u.icon_url
         FROM billing_history b
@@ -101,6 +101,8 @@ def list_unpaid_billings(conn: Connection, user_id: UUID) -> list[dict[str, Any]
             'amount': row['amount'],
             'message': row['message'],
             'created_at': row['created_at'],
+            # 日付の切り替わりではなく、請求時刻から24時間ごとに1日と数える
+            'elapsed_days': max(0, row['elapsed'].days),
             'requester': {'id': row['requester_id'], 'name': row['name'], 'icon_url': row['icon_url']},
             'to_account': {
                 'account_number': row['account_number'],

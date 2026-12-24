@@ -4,7 +4,8 @@
 """
 
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack
 from pathlib import Path
 
 import psycopg
@@ -52,10 +53,40 @@ def reset_database(_test_database: None) -> None:
             conn.execute((INIT_SQL_DIR / name).read_text(encoding='utf-8'))
 
 
+# 初期データの「サンプル」さん。client はこのユーザーでログインした状態から始める
+ME = '00000000-0000-4000-8000-000000000000'
+
+
+def dev_login(test_client: TestClient, user_id: str) -> None:
+    """簡易ログイン。テスト用のクライアントは受け取った Cookie を次の要求に自動で付ける"""
+    response = test_client.post('/api/dev/login', json={'userId': user_id})
+    assert response.status_code == 204, response.text
+
+
 @pytest.fixture
-def client() -> Iterator[TestClient]:
+def anonymous_client() -> Iterator[TestClient]:
+    """ログインしていないクライアント"""
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def client(anonymous_client: TestClient) -> TestClient:
+    """サンプルさんでログインしたクライアント"""
+    dev_login(anonymous_client, ME)
+    return anonymous_client
+
+
+@pytest.fixture
+def client_as() -> Iterator[Callable[[str], TestClient]]:
+    """指定したユーザーでログインした、別のクライアントを作る。ユーザーごとに Cookie を分けるため"""
+    with ExitStack() as stack:
+        def make(user_id: str) -> TestClient:
+            test_client = stack.enter_context(TestClient(app))
+            dev_login(test_client, user_id)
+            return test_client
+
+        yield make
 
 
 @pytest.fixture
