@@ -44,6 +44,45 @@
   outline: none;
 }
 
+.login-password {
+  position: relative;
+}
+
+/* 入力した文字が目のボタンの下に隠れないよう、右側を空ける */
+.login-password input {
+  width: 100%;
+  padding-right: 56px;
+}
+
+/* Edge が自動で付ける表示ボタンを消し、目のボタンが2つ並ばないようにする */
+.login-password input::-ms-reveal {
+  display: none;
+}
+
+.login-password-toggle {
+  position: absolute;
+  inset: 0 4px 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.login-password-toggle[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.login-password-toggle:focus-visible {
+  border-radius: 12px;
+  outline: 3px solid var(--text-h);
+  outline-offset: -4px;
+}
+
 .login-error {
   min-height: 1.5em;
   line-height: 1.5;
